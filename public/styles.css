@@ -1046,3 +1046,8 @@ label.check input { width: 20px; height: 20px; flex: none; margin-top: 1px; }
 .share-to { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .share-to a.tool { display: inline-flex; align-items: center; }
 .share-box .muted.small { margin: 12px 0 0; }
+
+/* LazyLeads Partner notice on a report: says who the report came through and that the sender is told once it's opened */
+.partner-badge { margin: -6px 0 14px; font-size: 14px; line-height: 1.5; color: var(--muted, #555); max-width: 60ch; }
+.partner-badge span { display: inline-block; margin-right: 8px; padding: 3px 10px; border-radius: 999px; background: var(--ink, #14161b); color: #fff; font-weight: 700; font-size: 13px; }
+.partner-badge a { color: inherit; text-decoration: underline; }

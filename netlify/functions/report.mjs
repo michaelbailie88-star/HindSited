@@ -9,6 +9,7 @@ import { reports, getUser, saveUser } from "../lib/store.mjs";
 import { effectivePlan } from "../lib/entitle.mjs";
 import { buildReport } from "../../public/rules.js";
 import { lockCount } from "../lib/lock.mjs";
+import { publicPartner } from "../lib/report-view-webhook.mjs";
 
 const SPEED_RULES = new Set(["slow_mobile", "slow_desktop", "layout_shift", "heavy_images", "small_text"]);
 
@@ -19,7 +20,8 @@ export default async (req) => {
   if (!r) return json({ state: "missing" }, 404);
   if (r.kind === "compare") return json(compareSummary(r));
   const me = await sessionEmail(req);
-  const { owner, day, scan, ...pub } = r;
+  const { owner, day, scan, partner: partnerRec, ...pub0 } = r;
+  const pub = { ...pub0, partner: publicPartner(r) }; // only "via LazyLeads", never who sent it
   const mine = !!me && me === owner;
   const free = r.tier ? r.tier === "free" : !!r.free;
   if (r.state !== "done" || !scan) return json({ ...pub, mine, free });

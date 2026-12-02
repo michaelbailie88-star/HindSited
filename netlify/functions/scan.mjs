@@ -11,6 +11,7 @@ import { refreshSubscriptions } from "../lib/stripe.mjs";
 import { PLANS, monthKey } from "../lib/plans.mjs";
 import { refund } from "../lib/refund.mjs";
 import { track, isOwner } from "../lib/events.mjs";
+import { verifyPartner, partnerRecord } from "../lib/report-view-webhook.mjs";
 
 const IP_DAYS = 30; // one free scan per internet connection per 30 days
 const DEV_COOKIE = "hs_dev";
@@ -28,10 +29,11 @@ export default async (req, context) => {
 
 async function handle(req, context, devId) {
   const email = await sessionEmail(req);
-  let url;
+  let url, lp = "";
   try {
     const body = await req.json();
     url = normalizeUrl(body.url);
+    lp = typeof body.lp === "string" ? body.lp : "";
     await assertPublicHost(url.hostname);
   } catch (e) {
     const m = String((e && e.code) || "") + " " + String((e && e.message) || "");
@@ -79,7 +81,9 @@ async function handle(req, context, devId) {
   }
   const free = planId === "free";
   const brand = user && plan.whiteLabel && user.brand && user.brand.name ? user.brand : null;
-  const rec = { state: "queued", url: url.href, site, owner: email || null, free, tier: free ? "free" : "paid", day: dayKey, brand, createdAt: new Date().toISOString() };
+  // a valid LazyLeads Partner link (made for this very website) marks the report; anything else leaves it a normal report
+  const partner = lp ? verifyPartner(lp, { host: url.hostname }) : null;
+  const rec = { state: "queued", url: url.href, site, owner: email || null, free, tier: free ? "free" : "paid", day: dayKey, brand, createdAt: new Date().toISOString(), ...(partner ? { partner: partnerRecord(partner) } : {}) };
   await reports().setJSON(id, rec);
   if (user) {
     user.usage.scans++;

@@ -27,9 +27,9 @@ async function api(path, opts = {}) {
 }
 
 // funnel counts (no personal data; see netlify/lib/events.mjs). Each one counts once per visit.
-function ping(e, once = e) {
+function ping(e, once = e, extra = {}) {
   try { if (sessionStorage.getItem("hs-ev:" + once)) return; sessionStorage.setItem("hs-ev:" + once, "1"); } catch {}
-  try { fetch(API + "/event", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ e, ref: document.referrer || "" }) }).catch(() => {}); } catch {}
+  try { fetch(API + "/event", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ e, ref: document.referrer || "", ...extra }) }).catch(() => {}); } catch {}
 }
 
 function step(name, state, note) {
@@ -60,9 +60,9 @@ form.addEventListener("submit", (e) => {
   startScan(url);
 });
 
-async function startScan(url) {
+async function startScan(url, lp = "") {
   go.disabled = true;
-  const { status, data } = await api("/scan", { method: "POST", body: JSON.stringify({ url }) });
+  const { status, data } = await api("/scan", { method: "POST", body: JSON.stringify(lp ? { url, lp } : { url }) });
   go.disabled = false;
   if (status === 402 && data.paywall) { showPaywall(data, url); return; }
   if (!data.id) { showError(data.error || "Couldn't start the check. Try again in a minute."); return; }
@@ -154,7 +154,7 @@ async function followReport(id, url) {
   }
   if (!data || data.state !== "done" || !data.scan) { showError("The check took too long. The site may be very slow. Try again in a few minutes."); return; }
   const report = data.locked ? data.report : buildReport(data.scan);
-  await showReport(report, data.scan, { id, mine: data.mine, createdAt: data.createdAt || data.at, brand: data.brand || null, locked: !!data.locked, hidden: data.hidden || null, free: !!data.free, site: data.site, compare: data.compare || null });
+  await showReport(report, data.scan, { id, mine: data.mine, createdAt: data.createdAt || data.at, brand: data.brand || null, locked: !!data.locked, hidden: data.hidden || null, free: !!data.free, site: data.site, compare: data.compare || null, partner: !!(data.partner && data.partner.via === "lazyleads") });
   const q = new URLSearchParams(location.search);
   if (q.get("plans") && data.locked) { history.replaceState({}, "", "/r/" + id); showPaywall({ reason: "unlock", site: data.site }, null, "/r/" + id); }
   else if (q.get("checkout")) {
@@ -210,7 +210,7 @@ async function route() {
   if (q.get("deleted")) { history.replaceState({}, "", "/"); view("home"); errEl.textContent = "Your account and everything in it has been deleted."; errEl.hidden = false; return; }
   if (path === "/pricing") { showPaywall({ reason: "pricing" }); return; }
   const pending = q.get("scan");
-  if (pending && cleanInput(pending)) { history.replaceState({}, "", "/"); input.value = pending.replace(/^https?:\/\//, ""); startScan(cleanInput(pending)); return; }
+  if (pending && cleanInput(pending)) { history.replaceState({}, "", "/"); input.value = pending.replace(/^https?:\/\//, ""); startScan(cleanInput(pending), q.get("lp") || ""); return; }
   view("home");
   ping("home_view");
   if (location.hash === "#how") $("#how").scrollIntoView();
@@ -336,6 +336,7 @@ async function showReport(report, scan, meta = {}) {
     </div>
     <div class="rep-title">
       ${meta.brand ? `<div class="brand-mark-rep">${meta.brand.logo ? `<img src="${esc(meta.brand.logo)}" alt="${esc(meta.brand.name)}">` : ""}<span>Website report by ${esc(meta.brand.name)}</span></div>` : `<p class="eyebrow">${locked ? "Your free HindSited report" : "Your HindSited report"}</p>`}
+      ${meta.partner ? `<p class="partner-badge" id="partnerBadge"><span>Scanned via LazyLeads Partner</span> The person who sent you this link is told once that you opened it. Nothing else about you is shared. <a href="/privacy#partner">How this works</a></p>` : ""}
       <h2><span class="rep-host">${esc(host)}</span> ${esc(report.grade.label)}</h2>
       <p>${esc(report.grade.note)}</p>
       <div class="tally">${nowN ? `<span class="chip now">${nowN} fix now</span>` : ""}${soonN ? `<span class="chip soon">${soonN} fix soon</span>` : ""}${worthN ? `<span class="chip">${worthN} worth fixing</span>` : ""}<span class="chip ok">${report.passed.length} checks passed</span></div>
@@ -436,7 +437,7 @@ async function showReport(report, scan, meta = {}) {
   wireRival(rep, { id: meta.id, host, locked, back: reportPath, offers: !meta.brand, compare: meta.compare,
     you: { score: report.score, grade: report.grade.label, counts: { now: nowN, soon: soonN, worth: worthN }, byCat: catTotals, passed: report.passed.length, speed: sp.locked ? null : { mobile: perf(sp.mobile), desktop: perf(sp.desktop) } } });
   view("report");
-  ping("report_view", "report:" + reportPath);
+  ping("report_view", "report:" + reportPath, meta.id ? { id: meta.id } : {});
 }
 
 // ---------------------------------------------------------------- share your score (card image + link with a preview)
