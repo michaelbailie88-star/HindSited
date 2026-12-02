@@ -10,6 +10,7 @@ Finds the website problems customers notice and owners don't. Opens a site in re
 
 ## Environment
 - `PSI_KEY` - Google PageSpeed Insights API key (free). Without it, speed tests share Google's public quota.
+- `LAZYLEADS_SHARED_SECRET` - same long phrase (24+ chars) as on the LazyLeads site. Turns on `POST /api/mini-audit` (header `X-LazyLeads-Secret`): a one-page homepage + email-DNS check for LazyLeads outreach, cached 24 h in the `mini-audits` store; the phone speed score is filled in by the background function `mini-speed-bg`. Without it that route doesn't exist.
 
 ## Local testing
 ```

@@ -21,6 +21,7 @@ export const reports = () => S("reports");
 export const claims = () => S("free-claims");
 export const calcs = () => S("calcs");
 export const leads = () => S("leads");
+export const miniAudits = () => S("mini-audits");
 const config = () => S("config");
 
 let cachedSecret = null;
