@@ -3,7 +3,6 @@
 // elements that overlap each other. Saves a screenshot of each screen.
 import path from "node:path";
 import fs from "node:fs";
-import http from "node:http";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import { serve } from "./run.mjs";
@@ -140,8 +139,6 @@ await a.goto(BASE + "/account?mode=signup"); await a.waitForSelector('.auth-form
 await a.click(".auth-go"); await a.waitForSelector(".auth .form-err:not([hidden])"); await check(a, "signup-error");
 await a.goto(BASE + "/account?mode=forgot"); await a.waitForSelector(".auth-form"); await check(a, "forgot");
 await a.goto(BASE + "/reset?t=bad"); await a.waitForSelector(".auth-form"); await check(a, "reset");
-await a.goto(BASE + "/reviews"); await a.waitForSelector("#signin .auth-form"); await check(a, "booster-intro");
-await a.goto(BASE + "/quotes"); await a.waitForSelector("#signin .auth-form"); await check(a, "quotes-intro");
 for (const pg of ["privacy", "terms", "cancel"]) { await a.goto(BASE + "/" + pg); await a.waitForSelector("#siteFoot .foot-grid"); await check(a, pg); }
 await a.goto(BASE + "/"); await a.waitForSelector("#url"); await a.click("#go"); await a.waitForSelector("#formErr:not([hidden])"); await check(a, "home-form-error");
 
@@ -165,17 +162,6 @@ const cC = await b.createBrowserContext(); const c = await page(cC);
 await signUp(c, BASE, { email: LONG, name: "Alexandra Montgomery-Fitzgerald", business: "Cedar Bakery and Café on Main Street", website: "cedar-bakery-and-cafe.com" });
 await c.waitForSelector(".dash"); await check(c, "dashboard-free");
 await check(c, "account-menu", openPopEach); await c.keyboard.press("Escape");
-await c.goto(BASE + "/reviews"); await c.waitForSelector("#kitForm"); await check(c, "booster-setup");
-await c.type("#kName", "Cedar Bakery and Café on Main Street"); await c.type("#kGoogle", "https://g.page/r/CCedarBakery1/review");
-await c.click("#kitForm button[type=submit]"); await c.waitForSelector("#mats .mat", { timeout: 15000 });
-await c.type("#aFirst", "Dana"); await check(c, "booster-dashboard-free");
-await c.click("#addKit"); await c.waitForSelector(".plans, #pwBack"); await check(c, "booster-paywall");
-await c.goto(BASE + "/quotes"); await c.waitForSelector("#svcList .row-ed"); await check(c, "quotes-builder");
-await c.click('input[name="bMode"][value="none"]'); await check(c, "quotes-builder-noprice"); await c.click('input[name="bMode"][value="range"]');
-await c.$eval("#bBiz", (e) => (e.value = "")); await c.type("#bBiz", "Cedar Cleaning Co."); await c.click("#bSave"); await c.waitForSelector("#emb", { timeout: 15000 });
-await check(c, "quotes-dashboard-free");
-const qslug = (await c.evaluate(() => document.body.innerText)).match(/\/q\/([a-z0-9-]+)/)[1];
-if (await c.$("#cNew")) { await c.click("#cNew"); await c.waitForSelector(".plans, #pwBack", { timeout: 8000 }).catch(() => {}); await check(c, "quotes-paywall"); }
 await c.goto(BASE + "/account"); await c.waitForSelector(".dash");
 await c.evaluate(() => document.querySelectorAll("details.set").forEach((d) => (d.open = true)));
 await check(c, "dashboard-settings-open");
@@ -213,23 +199,12 @@ await c.click("#revForm button[type=submit]"); await c.waitForFunction(() => /wi
 await o.goto(BASE + "/account"); await o.waitForSelector("#moderate"); await check(o, "dashboard-owner");
 await o.click("#moderate [data-act=approve]"); await o.waitForFunction(() => /approved/i.test(document.querySelector("#moderate").innerText));
 await o.goto(BASE + "/"); await o.waitForSelector("#sayso:not([hidden])"); await check(o, "home-with-reviews");
-await o.goto(BASE + "/reviews"); await o.waitForSelector("#kitForm");
-await o.type("#kName", "Smith Plumbing"); await o.type("#kGoogle", "https://g.page/r/CSmithOwner1/review");
-await o.click("#kitForm button[type=submit]"); await o.waitForSelector("#mats .mat", { timeout: 15000 });
-await check(o, "booster-dashboard-paid");
-const rslug = (await o.evaluate(() => document.body.innerText)).match(/\/review\/([a-z0-9-]+)/)[1];
 
 // help, builds, payment pages
 await o.goto(BASE + "/builds"); await o.waitForSelector("#newB"); await check(o, "builds-empty");
 await o.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true))); await check(o, "builds-how-open");
 // ---------------------------------------------------------------- public pages
 const cD = await b.createBrowserContext(); const v = await page(cD);
-await v.goto(BASE + "/review/" + rslug); await v.waitForSelector(".rp-btn"); await check(v, "review-public");
-await v.click(".rp-private summary"); await check(v, "review-public-note");
-await v.goto(BASE + "/q/" + qslug); await v.waitForSelector(".calc-amount"); await check(v, "quote-public");
-await v.type('input[name="name"]', "Avery"); await v.type('input[name="email"]', "avery@example-home.com"); await v.click(".calc-btn"); await v.waitForSelector(".calc-done"); await check(v, "quote-public-sent");
-const host = http.createServer((req, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;padding:16px;font-family:sans-serif"><h1>Client site</h1><script src="${BASE}/embed.js" data-calc="${qslug}" async></script>`); }); await new Promise((r) => host.listen(8150, "127.0.0.1", r));
-await v.goto("http://127.0.0.1:8150/"); await v.waitForSelector("iframe"); await new Promise((r) => setTimeout(r, 2000)); await check(v, "quote-embed");
 await v.goto(BASE + "/help"); await v.waitForSelector(".hq"); await check(v, "help");
 await v.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true))); await check(v, "help-all-open");
 await v.goto(BASE + "/help"); await v.waitForSelector("#hq"); await v.type("#hq", "domain"); await check(v, "help-search");
@@ -241,5 +216,5 @@ for (const k of ["deposit", "launch", "card", "cancelled", "bad"]) { await v.got
 await v.goto(BASE + "/r/does-not-exist-000000000000000000"); await new Promise((r) => setTimeout(r, 2500)); await check(v, "report-missing");
 
 console.log(`\n${screens} screens x ${WIDTHS.length} widths checked. ${problems} problems.` + (errors.length ? `\nPAGE ERRORS: ${errors.join(" | ")}` : ""));
-await b.close(); host.close(); dev.close?.();
+await b.close(); dev.close?.();
 process.exit(problems || errors.length ? 1 : 0);

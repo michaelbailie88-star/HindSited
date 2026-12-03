@@ -77,7 +77,7 @@ function showSignIn({ mode = "signin", next = "/account", title, lead } = {}) {
 }
 
 const PRICES = {
-  solo: { name: "Solo", for: "One business", month: 19, once: 299, perks: ["Full reports: every issue revealed", "30 website checks a month", "Fix tools: Review Booster and Quote Calculator", "Re-check after every change and watch your score go up"] },
+  solo: { name: "Solo", for: "One business", month: 19, once: 299, perks: ["Full reports: every issue revealed", "30 website checks a month", "Re-check after every change and watch your score go up"] },
   agency: { name: "Agency", for: "Up to 10 businesses", month: 79, once: 999, perks: ["Everything in Solo, for 10 businesses", "300 website checks a month", "Reports and PDFs with your own logo", "Add more businesses for $6 CAD/month each"] }
 };
 function showPaywall(d, url, back) {
@@ -94,10 +94,10 @@ function showPaywall(d, url, back) {
     "upgrade": "Pick the plan that fits."
   }[d.reason] || "You've reached the limit of your free check.";
   const sub = d.reason === "pricing"
-    ? "Every plan gets full reports with every issue revealed, plus the tools that fix the two most common gaps: Review Booster for more Google reviews and Quote Calculator for more enquiries. Want it all done for you? I build brand-new websites from $500 CAD."
+    ? "Every plan gets full reports with every issue revealed, with exactly where each one is and how to fix it. Want it all done for you? I build brand-new websites from $500 CAD."
     : d.reason === "unlock"
     ? "Subscribe and every hidden issue is revealed straight away, with exactly where it is and how to fix it."
-    : "See every issue in full, check your site whenever you change it, and get the Review Booster and Quote Calculator too.";
+    : "See every issue in full, check your site whenever you change it and watch your score go up.";
   const card = (k) => { const p = PRICES[k]; return `<div class="plan${k === "solo" ? " plan-main" : ""}"><h3>${p.name}</h3><p class="muted">${p.for}</p>
     <p class="price"><b>$${p.month}</b> CAD/month</p><p class="muted small">or $${p.once} CAD once for lifetime access</p>
     <ul>${p.perks.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
@@ -301,20 +301,7 @@ function serpBlock(report, scan) {
 }
 
 
-// findings that one of the fix tools solves (hidden on agency-branded reports)
-const FIX_TOOLS = {
-  no_reviews_home: { href: "/reviews", label: "Fix this with Review Booster", note: "Get more Google reviews with QR cards, ready-made messages and a review page. Included with every plan." },
-  no_cta_fold: { href: "/quotes", label: "Add an instant-quote button", note: "Quote Calculator gives visitors a price on the spot and sends you their details. Included with every plan." },
-  no_contact_path: { href: "/quotes", label: "Add an instant-quote form", note: "Quote Calculator gives visitors a price and a way to reach you, and emails you every enquiry." }
-};
-let reportBrand = null;
-function fixToolHtml(f) {
-  const t = !reportBrand && FIX_TOOLS[f.rule];
-  return t ? `<div class="fix-tool no-print"><a class="btn small-btn" href="${t.href}">${t.label}</a><span>${t.note}</span></div>` : "";
-}
-
 async function showReport(report, scan, meta = {}) {
-  reportBrand = meta.brand || null;
   shotImg = await phoneImage(scan.render.shots && scan.render.shots.mobile);
   const host = new URL(scan.render.finalUrl).hostname.replace(/^www\./, "");
   const locked = !!meta.locked, hid = meta.hidden || { count: 0, total: report.findings.length, bySeverity: {}, byCat: {} };
@@ -374,7 +361,7 @@ async function showReport(report, scan, meta = {}) {
       const list = byCat[k];
       if (!list) continue;
       html += `<details class="cat"${k === shownList[0]?.cat ? " open" : ""}><summary>${esc(label)}<span class="cat-count">${list.length} issue${list.length === 1 ? "" : "s"}</span></summary><div class="cat-body">` +
-        list.map((f) => `<div class="mini"><h5><span class="sev ${sevClass(f.severity)}">${f.severity}</span>${esc(f.title)}</h5><p>${esc(f.why)}</p><p><b>Fix:</b> ${esc(f.fix)}</p>${fixToolHtml(f)}${evidenceList(f, 3)}</div>`).join("") + `</div></details>`;
+        list.map((f) => `<div class="mini"><h5><span class="sev ${sevClass(f.severity)}">${f.severity}</span>${esc(f.title)}</h5><p>${esc(f.why)}</p><p><b>Fix:</b> ${esc(f.fix)}</p>${evidenceList(f, 3)}</div>`).join("") + `</div></details>`;
     }
     html += `</div>`;
   }
@@ -689,7 +676,6 @@ function fixCard(f, n, report, scan) {
     <h4>${esc(f.title)}</h4>
     <p>${esc(f.why)}</p>
     <div class="two"><div><span class="label">What it's costing you</span>${esc(f.cost)}</div><div><span class="label">How to fix it</span>${esc(f.fix)}</div></div>
-    ${fixToolHtml(f)}
     ${f.extra && f.extra.serp ? serpBlock(report, scan) : ""}
     ${evidenceList(f)}
   </div>`;

@@ -10,7 +10,7 @@ process.env.HS_LOCAL_MAIL = "1";
 globalThis.Netlify = { env: { get: (k) => process.env[k] } };
 const load = async (f) => (await import("../netlify/functions/" + f + ".mjs"));
 const mods = {};
-for (const f of ["auth", "account", "request", "reviews", "fix", "me", "scan", "report", "check-bg", "checkout", "checkout-done", "billing", "brand", "kit", "kit-message", "calc", "calc-lead", "calc-leads", "builds", "pay", "pay-done", "event", "compare", "card", "card-bg", "share", "admin"]) mods[f] = await load(f);
+for (const f of ["auth", "account", "request", "reviews", "fix", "me", "scan", "report", "check-bg", "checkout", "checkout-done", "billing", "brand", "builds", "pay", "pay-done", "event", "compare", "card", "card-bg", "share", "admin"]) mods[f] = await load(f);
 const routes = {};
 for (const m of Object.values(mods)) { const p = m.config.path; (Array.isArray(p) ? p : [p]).forEach((x) => (routes[x] = m)); }
 export const { outbox } = await import("../netlify/lib/mail.mjs");
@@ -34,10 +34,6 @@ export function startDev(port = 8100) {
       if (/^\/(r\/|account|reset|pricing)/.test(p)) f = path.join(pub, "index.html");
       if (["/privacy", "/terms", "/cancel", "/help", "/builds", "/paid", "/new-website", "/stats"].includes(p)) f = path.join(pub, p.slice(1) + ".html");
       if (p.startsWith("/fix/")) f = path.join(pub, "fix.html");
-      if (p === "/reviews") f = path.join(pub, "booster.html");
-      if (p.startsWith("/review/")) f = path.join(pub, "review.html");
-      if (p === "/quotes") f = path.join(pub, "quotes.html");
-      if (p.startsWith("/q/")) f = path.join(pub, "quote.html");
       if (!f.startsWith(pub) || !fs.existsSync(f)) { rsp.writeHead(404); return rsp.end("nf"); }
       rsp.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(rsp);
     }).listen(port, "127.0.0.1", () => res(s));

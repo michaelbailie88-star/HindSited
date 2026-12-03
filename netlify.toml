@@ -22,26 +22,6 @@
   status = 200
 
 [[redirects]]
-  from = "/reviews"
-  to = "/booster.html"
-  status = 200
-
-[[redirects]]
-  from = "/review/*"
-  to = "/review.html"
-  status = 200
-
-[[redirects]]
-  from = "/quotes"
-  to = "/quotes.html"
-  status = 200
-
-[[redirects]]
-  from = "/q/*"
-  to = "/quote.html"
-  status = 200
-
-[[redirects]]
   from = "/account"
   to = "/index.html"
   status = 200
@@ -153,42 +133,7 @@
     X-Frame-Options = "DENY"
 
 [[headers]]
-  for = "/reviews"
-  [headers.values]
-    X-Frame-Options = "DENY"
-
-[[headers]]
-  for = "/booster.html"
-  [headers.values]
-    X-Frame-Options = "DENY"
-
-[[headers]]
-  for = "/quotes"
-  [headers.values]
-    X-Frame-Options = "DENY"
-
-[[headers]]
-  for = "/quotes.html"
-  [headers.values]
-    X-Frame-Options = "DENY"
-
-[[headers]]
-  for = "/review/*"
-  [headers.values]
-    X-Frame-Options = "DENY"
-
-[[headers]]
-  for = "/review.html"
-  [headers.values]
-    X-Frame-Options = "DENY"
-
-[[headers]]
   for = "/api/*"
   [headers.values]
     X-Frame-Options = "DENY"
 
-# the public quote calculator is made to be embedded on owners' websites
-[[headers]]
-  for = "/q/*"
-  [headers.values]
-    Content-Security-Policy = "frame-ancestors *"

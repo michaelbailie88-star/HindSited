@@ -1,5 +1,5 @@
 // The signed-in account dashboard: who you are, your plan and usage, your
-// reports and tools, billing, branding, settings and your review of HindSited.
+// reports, billing, branding, settings and your review of HindSited.
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
@@ -7,16 +7,14 @@ const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } 
 const scoreCls = (s) => (s == null ? "" : s >= 90 ? "good" : s >= 75 ? "ok" : "bad");
 
 export async function renderDashboard(el, { me, flash, api, upgrade, refreshMe }) {
-  const [{ data: d }, kitsR, calcsR, revR] = await Promise.all([api("/me"), api("/kit?mine=1"), api("/calc?mine=1"), api("/reviews" + (me.plan === "owner" ? "?all=1" : ""))]);
+  const [{ data: d }, revR] = await Promise.all([api("/me"), api("/reviews" + (me.plan === "owner" ? "?all=1" : ""))]);
   if (!d.signedIn) { location.href = "/account"; return; }
-  const kits = (kitsR.data && kitsR.data.kits) || [], calcs = (calcsR.data && calcsR.data.calcs) || [];
   const rv = revR.data || {};
   const free = d.plan === "free", owner = d.plan === "owner";
   const first = (d.name || "").split(" ")[0];
-  const leadsTotal = calcs.reduce((n, c) => n + (c.leadCount || 0), 0);
 
   // plan card
-  const planSub = owner ? "Unlimited, all features" : free ? "1 free website check, 1 review kit, 1 calculator trial" : d.lifetime ? "Lifetime access" : "Monthly";
+  const planSub = owner ? "Unlimited, all features" : free ? "1 free website check" : d.lifetime ? "Lifetime access" : "Monthly";
   const renewLine = d.renewal && d.renewal.periodEnd ? (d.renewal.cancelling ? `Ends ${day(d.renewal.periodEnd)}` : `Renews ${day(d.renewal.periodEnd)}`) : "";
   // usage
   let usage;
@@ -29,8 +27,6 @@ export async function renderDashboard(el, { me, flash, api, upgrade, refreshMe }
   const bizAllowed = d.businessesAllowed == null ? "No limit" : d.businessesAllowed;
 
   const reports = (d.reports || []).map((r) => `<li><a href="/r/${esc(r.id)}"><span class="r-site">${esc(r.site || host(r.url))}</span><span class="r-date">${day(r.at)}</span></a>${r.score != null ? `<span class="score-pill ${scoreCls(r.score)}" title="${esc(r.grade || "")}">${r.score}</span>` : `<span class="score-pill">…</span>`}</li>`).join("");
-  const kitRows = kits.map((k) => `<li><a href="/reviews">${esc(k.name)}</a><a class="muted small" href="/review/${esc(k.slug)}" target="_blank">Review page ↗</a></li>`).join("");
-  const calcRows = calcs.map((c) => `<li><a href="/quotes">${esc(c.business || c.title)}</a><span class="muted small">${c.leadCount || 0} request${c.leadCount === 1 ? "" : "s"}${c.active === false ? " · paused" : ""}</span></li>`).join("");
   const brand = d.brand || {};
   const myRev = rv.mine;
 
@@ -49,7 +45,6 @@ export async function renderDashboard(el, { me, flash, api, upgrade, refreshMe }
       <section class="stat"><p class="stat-k">Website checks</p>${usage}</section>
       <section class="stat"><p class="stat-k">Businesses</p><p class="stat-big">${(d.businesses || []).length}<small> of ${bizAllowed}</small></p><p class="stat-sub">${(d.businesses || []).length ? esc(d.businesses.join(", ")) : "None checked yet"}</p>
         ${d.plan === "agency" ? `<div class="stat-act"><button class="btn ghost small-btn" id="addBiz" type="button">Add a business ($6 CAD/mo)</button></div>` : ""}</section>
-      <section class="stat"><p class="stat-k">Quote requests</p><p class="stat-big">${leadsTotal}</p><p class="stat-sub">from ${calcs.length} calculator${calcs.length === 1 ? "" : "s"}</p></section>
     </div>
 
     <section class="dash-sec"><div class="sec-row"><h3>Run a website check</h3></div>
@@ -58,14 +53,6 @@ export async function renderDashboard(el, { me, flash, api, upgrade, refreshMe }
 
     <section class="dash-sec"><div class="sec-row"><h3>Your reports</h3><span class="muted small">${(d.reports || []).length}</span></div>
       ${reports ? `<ul class="dash-list reports">${reports}</ul>` : `<p class="muted">No reports yet. Run a website check above.</p>`}</section>
-
-    <div class="tools-head"><h3 class="sub-h">Your fix tools</h3><p class="muted small">Included with ${free ? "every plan (free to try)" : "your plan"}: they fix the two gaps we find most often. <a href="/help#fix">How fixing works</a></p></div>
-    <div class="tool-grid">
-      <section class="dash-sec"><div class="sec-row"><h3>Review Booster</h3><a class="linkish" href="/reviews">${kits.length ? "Open" : "Set up"} →</a></div>
-        ${kitRows ? `<ul class="dash-list">${kitRows}</ul>` : `<p class="muted">Fixes "no reviews on your homepage": more Google reviews with QR cards, messages and a review page.</p>`}</section>
-      <section class="dash-sec"><div class="sec-row"><h3>Quote Calculator</h3><a class="linkish" href="/quotes">${calcs.length ? "Open" : "Set up"} →</a></div>
-        ${calcRows ? `<ul class="dash-list">${calcRows}</ul>` : `<p class="muted">Fixes "no easy way to get a price": an instant-quote button that emails you every enquiry.</p>`}</section>
-    </div>
 
     ${d.whiteLabel ? `<section class="dash-sec"><h3>Your branding on reports</h3>
       <p class="muted small">Your name and logo replace HindSited on reports and PDFs you share with clients.</p>
@@ -111,7 +98,7 @@ export async function renderDashboard(el, { me, flash, api, upgrade, refreshMe }
         </form></details>
       <details class="set danger"><summary>Delete my account</summary>
         <form id="delForm" class="set-form" novalidate>
-          <p>This permanently deletes your account, reports, review kits, calculators and their quote requests${d.monthly && d.monthly.length ? ", and cancels your monthly plan" : ""}. It can't be undone.</p>
+          <p>This permanently deletes your account, reports${d.monthly && d.monthly.length ? ", and cancels your monthly plan" : ""}. It can't be undone.</p>
           ${d.hasPassword ? `<label>Your password<input name="password" type="password" autocomplete="current-password"></label>` : ""}
           <label>Type DELETE to confirm<input name="confirm" autocomplete="off" autocapitalize="characters"></label>
           <p class="form-err" role="alert" hidden></p><button class="btn danger-btn" type="submit">Delete everything</button>

@@ -23,7 +23,7 @@ const visible = (sel, pg = p) => pg.$eval(sel, (e) => { const r = e.getBoundingC
 const post = (pth, body, cookie) => fetch(BASE + pth, { method: "POST", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
 
 // ---- signed out: Sign in is always in the header bar, on every page and size
-for (const pg of ["/", "/reviews", "/quotes", "/privacy", "/terms", "/cancel"]) {
+for (const pg of ["/", "/privacy", "/terms", "/cancel"]) {
   await p.goto(BASE + pg); await p.waitForSelector("#acct .acct-signin", { timeout: 8000 }).catch(() => {});
   ok(await visible("#acct .acct-signin"), `phone: Sign in visible in the header on ${pg}`);
 }
@@ -94,12 +94,12 @@ ok((await login(PW)).status === 401 && (await login("New-Password-77")).status =
 
 // ---- next= returns you where you were; //other-site is ignored
 await signOut(p);
-await p.goto(BASE + "/reviews"); await p.waitForSelector("#acct .acct-signin"); await p.click("#acct .acct-signin");
+await p.goto(BASE + "/help"); await p.waitForSelector("#acct .acct-signin"); await p.click("#acct .acct-signin");
 await p.waitForSelector('.auth-form input[name="email"]');
 await p.type('.auth-form input[name="email"]', "dana@lakeside-co.com"); await p.type('.auth-form input[name="password"]', "New-Password-77");
 await Promise.all([p.waitForNavigation(), p.click(".auth-go")]);
 await p.waitForSelector("#acctBtn");
-ok(new URL(p.url()).pathname === "/reviews", "signing in from Review Booster returns to Review Booster");
+ok(new URL(p.url()).pathname === "/help", "signing in from the Help page returns to the Help page");
 const evil = await (await post("/api/auth/login", { email: "dana@lakeside-co.com", password: "New-Password-77", next: "//evil.com" })).json();
 ok(evil.next === "/account", "a //other-site return address is ignored");
 

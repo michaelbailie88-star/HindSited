@@ -19,6 +19,8 @@ const S = (name) => (process.env.HS_LOCAL_BLOBS === "1" ? memStore(name) : getSt
 export const users = () => S("users");
 export const reports = () => S("reports");
 export const claims = () => S("free-claims");
+// Review Booster and Quote Calculator were removed. These stores only exist so deleting an account still wipes any old data.
+export const kits = () => S("kits");
 export const calcs = () => S("calcs");
 export const leads = () => S("leads");
 export const miniAudits = () => S("mini-audits");

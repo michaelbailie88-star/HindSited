@@ -19,7 +19,7 @@ const isOpen = () => p.$eval("#siteMenu", (m) => m.classList.contains("open") &&
 const popOpen = () => p.$eval("#acctPop", (e) => !e.hidden).catch(() => false);
 const expanded = () => p.$eval(".menu-btn", (e) => e.getAttribute("aria-expanded"));
 
-for (const pg of ["/", "/reviews", "/quotes", "/privacy"]) {
+for (const pg of ["/", "/privacy"]) {
   await p.setViewport({ width: 375, height: 800 }); await p.goto(BASE + pg); await p.waitForSelector("#acct .acct-signin");
   ok(await p.$eval(".menu-btn", (e) => getComputedStyle(e).display !== "none") && !(await isOpen()), `${pg}: phone shows the menu button, menu closed`);
   ok(await p.$eval(".tools-nav", (e) => e.getBoundingClientRect().height === 0), `${pg}: tool links hidden until the menu opens`);
