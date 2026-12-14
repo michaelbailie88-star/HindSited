@@ -3,7 +3,8 @@
 import { launchBrowser } from "../lib/browser.mjs";
 import { fullScan } from "../lib/pipeline.mjs";
 import { normalizeUrl, assertPublicHost } from "../lib/guard.mjs";
-import { reports, appSecret, getUser, saveUser } from "../lib/store.mjs";
+import { reports, appSecret, getUser, saveUser, miniAudits } from "../lib/store.mjs";
+import { cacheKey } from "../lib/miniaudit.mjs";
 import { buildReport } from "../../public/rules.js";
 import { refund } from "../lib/refund.mjs";
 import { domainInfo } from "../lib/domain.mjs";
@@ -46,6 +47,8 @@ export default async (req) => {
     const r = buildReport(out.scan);
     await save({ state: "done", stages, timings: out.timings, score: r.score, grade: r.grade.label, scan: out.scan });
     await chain;
+    // LazyLeads' quick check reuses what the full scan measured about looks
+    if (r.visual) { try { const k = cacheKey(u.href), st = miniAudits(), e = await st.get(k, { type: "json" }).catch(() => null); if (e) { e.looks = { score: r.visual.score, label: r.visual.label, issues: r.visual.issues.slice(0, 3).map((i) => i.title), at: new Date().toISOString() }; await st.setJSON(k, e); } } catch {} }
     await note("scan_done");
     if (keep.owner) await noteScore(keep.owner, id, r).catch(() => {});
     await makeCard(browser, id, { ...keep, state: "done", scan: out.scan });

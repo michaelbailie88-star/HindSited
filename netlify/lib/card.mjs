@@ -15,7 +15,7 @@ export function cardInfo(r) {
   const rep = buildReport(r.scan);
   const n = (s) => rep.findings.filter((f) => f.severity === s).length;
   const host = (() => { try { return new URL(r.scan.render.finalUrl || r.url).hostname.replace(/^www\./, ""); } catch { return r.site; } })();
-  return { host, score: rep.score, grade: rep.grade.label, now: n("Fix now"), soon: n("Fix soon"), passed: rep.passed.length };
+  return { host, score: rep.score, grade: rep.grade.label, now: n("Fix now"), soon: n("Fix soon"), passed: rep.passed.length, looks: rep.visual ? rep.visual.score : null };
 }
 
 export function cardHtml(i) {
@@ -50,7 +50,7 @@ html,body{width:1200px;height:630px;overflow:hidden;background:#f4f1ea;color:#14
 <div class="l"><div class="dial"><svg width="300" height="300" viewBox="0 0 300 300"><circle cx="150" cy="150" r="120" fill="none" stroke="#3a3e47" stroke-width="22"/><circle cx="150" cy="150" r="120" fill="none" stroke="${color}" stroke-width="22" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - i.score / 100)}"/></svg>
 <div class="num"><b>${i.score}</b><small>out of 100</small></div></div></div>
 <div class="r"><p class="k">Website check</p><p class="host">${esc(i.host)}</p><p class="grade">${esc(i.grade)}</p>
-<div class="chips">${i.now ? chip(i.now, "fix now", "now") : ""}${i.soon ? chip(i.soon, "fix soon", "soon") : ""}${chip(i.passed, "checks passed", "ok")}</div>
+<div class="chips">${i.now ? chip(i.now, "fix now", "now") : ""}${i.soon ? chip(i.soon, "fix soon", "soon") : ""}${chip(i.passed, "checks passed", "ok")}${i.looks != null ? `<span class="chip">Looks ${i.looks}/100</span>` : ""}</div>
 <p class="foot"><span class="mark"></span><span><b>HindSited</b> · Check your own website free at hindsited.com</span></p></div>
 </div></body></html>`;
 }

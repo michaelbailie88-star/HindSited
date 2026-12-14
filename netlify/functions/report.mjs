@@ -62,7 +62,7 @@ export default async (req) => {
   };
   return json({
     ...pub, mine, free, locked: true, scan: lite,
-    report: { score: rep.score, grade: rep.grade, findings: shown.map(strip), passed: rep.passed, pagesChecked: rep.pagesChecked, linksChecked: rep.linksChecked, platform: rep.platform },
+    report: { score: rep.score, checksScore: rep.checksScore, visual: rep.visual ? { score: rep.visual.score, label: rep.visual.label, note: rep.visual.note, parts: rep.visual.parts, good: rep.visual.good, issues: rep.visual.issues.map((i) => ({ title: i.title, pts: i.pts })) } : null, grade: rep.grade, findings: shown.map(strip), passed: rep.passed, pagesChecked: rep.pagesChecked, linksChecked: rep.linksChecked, platform: rep.platform },
     hidden: { count: n, total: rep.findings.length, bySeverity, byCat }
   });
 };

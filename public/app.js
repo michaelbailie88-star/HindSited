@@ -4,6 +4,15 @@ import { renderDashboard } from "./dashboard.js";
 import { estimate, STAGES, money as cad } from "./loss.js";
 
 const $ = (s, r = document) => r.querySelector(s);
+function looksPanel(v) {
+  const col = v.score >= 85 ? "#1d7347" : v.score >= 65 ? "#b86b00" : "#e5461d";
+  const parts = Object.values(v.parts).map((p) => `<div class="lk-row"><span>${esc(p.label)}</span><div class="lk-bar"><i style="width:${p.score}%;background:${p.score >= 85 ? "#1d7347" : p.score >= 65 ? "#b86b00" : "#e5461d"}"></i></div><b>${p.score}</b></div>`).join("");
+  const issues = v.issues.slice(0, 5).map((i) => `<li><b>${esc(i.title)}</b>${i.why ? `<p>${esc(i.why)}</p>` : ""}${i.fix ? `<p class="lk-fix">${esc(i.fix)}</p>` : ""}</li>`).join("");
+  const good = (v.good || []).slice(0, 4).map((g) => `<li>${esc(g)}</li>`).join("");
+  return `<div class="rep-sec looks"><h3>How it looks <span class="lk-score" style="color:${col}">${v.score}/100 · ${esc(v.label)}</span></h3>
+  <p class="sub">${esc(v.note)}</p><div class="lk-parts">${parts}</div>
+  ${issues ? `<ul class="lk-issues">${issues}</ul>` : ""}${good ? `<p class="lk-good-h">What looks good</p><ul class="lk-good">${good}</ul>` : ""}</div>`;
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const API = window.HS_API || "/api";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -327,11 +336,13 @@ async function showReport(report, scan, meta = {}) {
       <h2><span class="rep-host">${esc(host)}</span> ${esc(report.grade.label)}</h2>
       <p>${esc(report.grade.note)}</p>
       <div class="tally">${nowN ? `<span class="chip now">${nowN} fix now</span>` : ""}${soonN ? `<span class="chip soon">${soonN} fix soon</span>` : ""}${worthN ? `<span class="chip">${worthN} worth fixing</span>` : ""}<span class="chip ok">${report.passed.length} checks passed</span></div>
+      ${report.visual ? `<p class="split-line">Technical checks <b>${report.checksScore}</b> · Looks <b>${report.visual.score}</b> <span>(${esc(report.visual.label)})</span></p>` : ""}
       <p class="rep-meta">${report.pagesChecked} page${report.pagesChecked === 1 ? "" : "s"} read · ${report.linksChecked} links and images followed${report.platform ? " · built with " + esc(report.platform) : ""} · ${new Date(meta.createdAt || Date.now()).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</p>
     </div>
     <div class="devices" aria-hidden="true">${ms ? `<div class="dev-phone"><img src="${ms.data}" alt=""></div>` : ""}${ds ? `<div class="dev-desk"><img src="${ds.data}" alt=""></div>` : ""}</div>
   </div>`;
 
+  if (report.visual) html += looksPanel(report.visual);
   if (report.findings.length || hid.count) html += lossPanel();
 
   if (locked && hid.count) {

@@ -1,6 +1,7 @@
 // Renders a page in real Chromium, the way a visitor's phone sees it, and runs
 // the in-page audit. Works with any puppeteer Browser instance.
 import { pageAudit, foldCta } from "./pageaudit.mjs";
+import { visualAudit } from "./visualaudit.mjs";
 import { makeTextRules } from "./textrules.mjs";
 import { assertPublicHost, isPrivateIp, UA, UA_DESKTOP } from "./guard.mjs";
 import net from "node:net";
@@ -132,6 +133,8 @@ export async function renderAudit(browser, url, { budgetMs = 50000, now = Date.n
     const audit = await T(page.evaluate(pageAudit, { now, mobile: true, deviceWidth: 390 }), Math.max(8000, Math.min(20000, left() - 12000)), "audit");
     stage("audited");
     const mobileFold = await T(page.evaluate(foldCta, { w: 390, h: 844 }), 6000, "fold").catch(() => ({ count: -1, first: [] }));
+    // how the page looks (measured, free): a failure here only means no looks score, never a failed scan
+    const visual = await T(page.evaluate(visualAudit, { w: 390, h: 844 }), 8000, "visual").catch(() => null);
 
     // full-page mobile screenshot (capped) for pinpointing findings
     const shotH = Math.min(audit.docH, 7000);
@@ -181,7 +184,7 @@ export async function renderAudit(browser, url, { budgetMs = 50000, now = Date.n
 
     return {
       ok: true, status: mainStatus, finalUrl: audit.url, https: audit.url.startsWith("https:"),
-      xRobots: hdrs["x-robots-tag"] || "", audit, mobileFold, desktopFold: null, deadLinks, net404: [...new Set(net404)].slice(0, 20),
+      xRobots: hdrs["x-robots-tag"] || "", audit, mobileFold, visual, desktopFold: null, deadLinks, net404: [...new Set(net404)].slice(0, 20),
       shots: { mobile: mobileShot, desktop: null }, ms: Date.now() - t0, notes
     };
   } finally {

@@ -271,6 +271,7 @@ export function summarize(entry, { fullScanBase = "https://hindsited.com", cache
     topIssues: rankIssues(all, { host }),
     issueCount: all.length,
     fullScanUrl: fullScanBase.replace(/\/$/, "") + "/?scan=" + encodeURIComponent(entry.url),
+    looks: entry.looks || null,
     checkedAt: entry.at,
     cached,
   };

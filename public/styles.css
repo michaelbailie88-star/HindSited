@@ -246,7 +246,7 @@ details.cat[open] > summary::after { content: "\2212"; }
   body { background: #fff; font-size: 12pt; }
   .top, .foot, .site-foot, .sayso, .no-print, .hero, .checks, .progress, .panel, .cta .btn, .skip { display: none !important; }
   .report { padding: 0; }
-  .fix, details.cat, .gauge, .chart-card { box-shadow: none; break-inside: avoid; }
+  .fix, details.cat, .gauge, .chart-card, .looks, .lk-issues li { box-shadow: none; break-inside: avoid; }
   details.cat > summary::after { content: ""; }
   details.cat .cat-body { display: grid !important; }
   .cta { background: #fff; color: var(--ink); border: 2px solid var(--ink); break-inside: avoid; }
@@ -874,3 +874,15 @@ label.check input { width: 20px; height: 20px; flex: none; margin-top: 1px; }
 .partner-badge { margin: -6px 0 14px; font-size: 14px; line-height: 1.5; color: var(--muted, #555); max-width: 60ch; }
 .partner-badge span { display: inline-block; margin-right: 8px; padding: 3px 10px; border-radius: 999px; background: var(--ink, #14161b); color: #fff; font-weight: 700; font-size: 13px; }
 .partner-badge a { color: inherit; text-decoration: underline; }
+
+/* looks panel */
+.looks .lk-score{font-size:.7em;font-weight:700;margin-left:8px}
+.lk-parts{display:grid;gap:8px;margin:14px 0}
+.lk-row{display:grid;grid-template-columns:minmax(120px,170px) 1fr 34px;gap:10px;align-items:center;font-size:14px}
+.lk-bar{height:8px;border-radius:99px;background:#e1dccf;overflow:hidden}.lk-bar i{display:block;height:100%;border-radius:99px}
+.lk-row b{text-align:right}
+.lk-issues{list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}
+.lk-issues li{background:#fff;border:1px solid #e1dccf;border-radius:10px;padding:12px 14px}
+.lk-issues p{margin:4px 0 0;font-size:14px}.lk-fix{color:#1d7347}
+.lk-good-h{font-weight:700;margin:12px 0 4px}.lk-good{margin:0;padding-left:18px;font-size:14px}
+.split-line{margin:10px 0 0;font-size:14px;color:var(--muted)}.split-line b{color:var(--ink,#14161b)}

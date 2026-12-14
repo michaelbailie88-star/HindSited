@@ -254,6 +254,90 @@ export function grade(score) {
   return { label: "Needs urgent attention", note: "Several problems are turning visitors away right now." };
 }
 
+
+// ---------------------------------------------------------------- how the site looks (measured, free)
+// The browser measures the page (netlify/lib/visualaudit.mjs); these rules turn the numbers into a looks score.
+// Each rule takes points off one of five parts of the looks score.
+export const VISUAL_PARTS = {
+  read: { label: "Easy to read", weight: 0.30 },
+  type: { label: "Type and hierarchy", weight: 0.20 },
+  colour: { label: "Colour", weight: 0.15 },
+  imagery: { label: "Pictures", weight: 0.20 },
+  layout: { label: "Layout and spacing", weight: 0.15 }
+};
+export function visualLabel(score) {
+  if (score >= 85) return { label: "Polished", note: "It looks professional and inviting." };
+  if (score >= 70) return { label: "Decent", note: "Fine at a glance, with a few things that make it look less professional." };
+  if (score >= 50) return { label: "Needs a facelift", note: "It works, but it looks dated or plain next to what customers expect." };
+  return { label: "Looks unfinished", note: "Visitors are likely to judge the business by how this looks, and not kindly." };
+}
+// Looks and checks are blended, and poor looks put a ceiling on the final score so a technically tidy but ugly site can't read as great.
+export const BLEND = { checks: 0.6, looks: 0.4 };
+export function blendScore(checks, looks) {
+  if (looks == null) return checks;
+  let s = Math.round(checks * BLEND.checks + looks * BLEND.looks);
+  if (looks < 50) s = Math.min(s, 79);
+  else if (looks < 65) s = Math.min(s, 89);
+  return Math.max(5, Math.min(100, s));
+}
+export function scoreVisual(v) {
+  if (!v || !(v.textChars >= 50)) return null;
+  const P = { read: 100, type: 100, colour: 100, imagery: 100, layout: 100 };
+  const issues = [], good = [];
+  const hit = (part, pts, title, why, fix, ev) => { pts = Math.round(pts); if (pts <= 0) return; P[part] -= pts; issues.push({ part, pts, title, why, fix, evidence: ev || "" }); };
+  const pct = (x) => Math.round(x * 100) + "%";
+
+  // easy to read
+  hit("read", Math.min(60, v.lowContrastShare * 150), "Some text is hard to read against its background",
+    "The colour of the words is too close to the colour behind them, so they look faint, especially on a phone in daylight.",
+    "Use dark text on light backgrounds (or the reverse) with strong contrast, and avoid light grey text.", pct(v.lowContrastShare) + " of the text falls below the readable contrast level" + (v.lowContrastSamples && v.lowContrastSamples.length ? ": " + v.lowContrastSamples[0] : ""));
+  hit("read", v.tinyShare > 0.15 ? Math.min(25, v.tinyShare * 80) : 0, "A lot of the text is tiny",
+    "Small print is tiring to read, and it makes a site look cramped and cheap.", "Keep everyday text at 16px or larger on phones.", pct(v.tinyShare) + " of the text is under 14px");
+  hit("read", v.bodySize && v.bodySize < 14 ? 20 : v.bodySize && v.bodySize < 15 ? 12 : 0, "Paragraph text is small", "Body text under 15px makes longer reading a strain.", "Set paragraph text to 16px.", "Paragraph text is about " + v.bodySize + "px");
+  hit("read", v.lineHeightOkShare != null && v.lineHeightOkShare < 0.5 ? 10 : 0, "Lines of text are packed too tight or spread too wide", "Cramped or loose line spacing makes paragraphs look messy.", "Use a line height of about 1.5 times the text size.", "");
+
+  // type and hierarchy
+  hit("type", v.families > 3 ? (v.families - 3) * 12 : 0, "Too many different fonts", "Mixing several fonts makes a site look like a patchwork and not a brand.", "Use two fonts at most: one for headings and one for everything else.", v.families + " fonts in use: " + (v.familyNames || []).join(", "));
+  hit("type", v.fontSizes > 8 ? Math.min(20, (v.fontSizes - 8) * 4) : 0, "Too many text sizes", "When everything is a slightly different size nothing stands out, and the page looks unplanned.", "Pick a small set of sizes: one for headings, one for subheadings and one for body text.", v.fontSizes + " different text sizes");
+  hit("type", v.defaultSerif ? 35 : 0, "The page is using the browser's plain default font", "Text in the default Times-style font is the clearest sign a page was never designed.", "Choose a proper font for the whole site.", "");
+  hit("type", v.defaultLinks > 0.5 ? 15 : 0, "Links are in the old default blue", "Bright default-blue underlined links look like a page from the 1990s.", "Style links to match the rest of the site.", "");
+  hit("type", v.defaultButtons > 0.5 ? 15 : 0, "Buttons are the plain grey browser default", "Unstyled buttons make a site look unfinished and are easy to miss.", "Style buttons with your brand colour and a clear shape.", "");
+  hit("type", v.sizeRatio != null && v.sizeRatio < 1.6 ? 20 : 0, "Nothing on the page stands out", "The biggest heading is hardly bigger than the paragraph text, so the eye has nowhere to start.", "Make the main heading much larger than the body text.", "Biggest text is " + v.sizeRatio + "x the body size");
+  hit("type", v.h1Top == null || v.h1Top > 700 ? 10 : 0, "No clear headline at the top", "Visitors should see in one glance what you do.", "Put one big headline at the top of the page saying what you do and for whom.", "");
+
+  // colour
+  hit("colour", v.strongHues > 3 ? (v.strongHues - 3) * 15 : 0, "Too many bright colours", "Lots of unrelated bright colours make a site look chaotic and less trustworthy.", "Choose one main colour and one accent, and use neutrals for the rest.", v.strongHues + " clashing colour families");
+  hit("colour", v.strongHues === 0 && v.colourShare === 0 ? 8 : 0, "No brand colour", "A page that is only black, white and grey is forgettable.", "Add one signature colour for buttons and highlights.", "");
+
+  // pictures
+  const pics = (v.images || 0) + (v.bgPictures || 0) + (v.videos || 0);
+  hit("imagery", pics === 0 ? 35 : 0, "No pictures on the page", "Customers want to see the work, the people and the place. A page of only words feels empty.", "Add real photos of your work, your team or your shop.", "");
+  hit("imagery", pics > 0 && v.picturesPerScreen < 0.4 ? 20 : 0, "Very few pictures", "Long stretches of text with little imagery lose people quickly.", "Break up the text with real photos.", v.picturesPerScreen + " pictures per screen");
+  hit("imagery", v.firstScreenPicShare < 0.12 ? 15 : 0, "Nothing visual at the top of the page", "The first screen decides whether people stay. Text alone rarely grabs attention.", "Open with a strong photo or video of your work.", "");
+  hit("imagery", v.images >= 2 && v.blurryImages / v.images > 0.3 ? 25 : 0, "Blurry, stretched-up pictures", "Low-resolution pictures blown up to fit look fuzzy and unprofessional.", "Replace them with larger originals.", v.blurryImages + " of " + v.images + " pictures are low resolution");
+  hit("imagery", v.squashedImages > 0 ? Math.min(30, v.squashedImages * 12) : 0, "Squashed or stretched pictures", "Pictures forced into the wrong shape look distorted, and people notice.", "Keep each picture's original proportions or crop it instead.", v.squashedImages + " distorted pictures");
+
+  // layout
+  hit("layout", v.edgeTouchShare > 0.1 ? Math.min(30, v.edgeTouchShare * 150) : 0, "Text runs right up to the screen edge", "No margin at the sides makes the page feel cramped and unfinished on phones.", "Leave at least 16px of space on each side.", pct(v.edgeTouchShare) + " of the text touches the edge");
+  hit("layout", v.longestTextBlock > 300 ? 25 : v.longestTextBlock > 180 ? 15 : 0, "A wall of text", "Big unbroken blocks of text put people off.", "Split long text with headings, short paragraphs and pictures.", v.longestTextBlock + " words in one block");
+  hit("layout", v.tightSectionShare > 0.5 ? 20 : 0, "Sections are squeezed together", "Without space between sections the page feels like a pile and not a layout.", "Add generous space above and below each section.", "");
+  hit("layout", v.hScroll ? 25 : 0, "The page slides sideways on phones", "Content wider than the screen looks broken.", "Make everything fit the screen width.", "");
+  hit("layout", v.foldWords > 90 ? 15 : 0, "Too many words in the first screen", "A crowded first screen overwhelms people.", "Keep the top of the page to a headline, one sentence and one button.", v.foldWords + " words in the first screen");
+  hit("layout", v.foldTargets > 12 ? 10 : 0, "Too many links and buttons in the first screen", "When everything competes for attention, nothing wins.", "Show one main action and tuck the rest into a menu.", v.foldTargets + " things to tap in the first screen");
+
+  const parts = {};
+  let total = 0;
+  for (const [k, def] of Object.entries(VISUAL_PARTS)) { parts[k] = { label: def.label, score: Math.max(0, P[k]) }; total += Math.max(0, P[k]) * def.weight; }
+  const score = Math.max(5, Math.min(100, Math.round(total)));
+  if (v.lowContrastShare < 0.05 && v.tinyShare < 0.1) good.push("Text is easy to read");
+  if (v.families <= 2 && !v.defaultSerif) good.push("Consistent, simple fonts");
+  if (pics >= 3 && v.firstScreenPicShare >= 0.12 && !v.squashedImages) good.push("Real pictures, shown properly");
+  if (v.strongHues >= 1 && v.strongHues <= 3) good.push("A controlled colour palette");
+  if (!v.hScroll && v.edgeTouchShare <= 0.1) good.push("Comfortable margins on phones");
+  issues.sort((a, b) => b.pts - a.pts);
+  return { score, ...visualLabel(score), parts, issues, good };
+}
+
 // Turn raw scan data into the report. Every finding maps to a rule above.
 export function buildReport(scan) {
   const { render, pages = [], site, links = [], speed = {} } = scan;
@@ -366,10 +450,12 @@ export function buildReport(scan) {
     f.severity = severity(w);
     penalty += w + Math.min(3, Math.max(0, (f.items.length || 1) - 1));
   }
-  const score = Math.max(5, Math.min(100, Math.round(100 - penalty)));
+  const checksScore = Math.max(5, Math.min(100, Math.round(100 - penalty)));
+  const visual = scoreVisual(render.visual);
+  const score = blendScore(checksScore, visual ? visual.score : null);
   F.sort((x, y) => y.w - x.w || y.items.length - x.items.length);
   const passed = [...ran].filter((r) => !F.some((f) => f.rule === r)).map((r) => ({ rule: r, cat: RULES[r].cat, text: RULES[r].pass }));
-  return { score, grade: grade(score), findings: F, top: F.slice(0, 5), passed, pagesChecked: 1 + okPages.length, linksChecked: links.length + pages.length, platform: sig.platform };
+  return { score, checksScore, visual, grade: grade(score), findings: F, top: F.slice(0, 5), passed, pagesChecked: 1 + okPages.length, linksChecked: links.length + pages.length, platform: sig.platform };
 }
 
 function speedItems(m) {
