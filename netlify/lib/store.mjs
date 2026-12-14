@@ -53,6 +53,8 @@ export function newUser(email) {
   return { email: email.toLowerCase(), plan: "free", createdAt: new Date().toISOString(), freeUsed: null, businesses: [], usage: { month: "", scans: 0 }, reports: [] };
 }
 export const OWNER_EMAILS = ["thelazycreatorco@gmail.com", "michaelbailie88@icloud.com"];
+// Unlimited Owner plan (businesses, scans, white-label) but none of the owner-only admin pages (funnel, builds, review moderation).
+export const UNLIMITED_EMAILS = ["tatiannamay87@gmail.com"];
 export const reviewsStore = () => S("site-reviews");
 export const counters = () => S("counters");
 export const events = () => S("events");
