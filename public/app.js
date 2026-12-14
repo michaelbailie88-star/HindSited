@@ -4,12 +4,29 @@ import { renderDashboard } from "./dashboard.js";
 import { estimate, STAGES, money as cad } from "./loss.js";
 
 const $ = (s, r = document) => r.querySelector(s);
+function scoreboard(report, { nowN, soonN, worthN, catCounts }) {
+  const v = report.visual, tone = (n) => (n >= 85 ? "#1d7347" : n >= 65 ? "#b86b00" : "#e5461d");
+  const bar = (label, n, text, color) => `<div class="lk-row"><span>${esc(label)}</span><div class="lk-bar"><i style="width:${n}%;background:${color}"></i></div><b>${text}</b></div>`;
+  const techBars = Object.entries(CATEGORIES).map(([k, label]) => { const n = catCounts[k] || 0; return bar(label, Math.max(8, 100 - 30 * n), n ? n + (n === 1 ? " issue" : " issues") : "Clear", n >= 2 ? "#e5461d" : n ? "#b86b00" : "#1d7347"); }).join("");
+  const lookBars = Object.values(v.parts).map((p) => bar(p.label, p.score, p.score, tone(p.score))).join("");
+  const gap = report.checksScore - v.score;
+  const capped = report.score < Math.round(report.checksScore * 0.6 + v.score * 0.4);
+  const read = gap >= 20 ? `The site passes the technical checks far better than it looks (${gap} points apart). That gap is the "technically fine but unappealing" problem.` : gap <= -20 ? `The site looks better than its technical checks suggest (${-gap} points apart): the problems are mostly under the surface.` : "Technical health and looks are close to each other.";
+  const col = (cls, title, score, label, extra, bars) => `<div class="sb-col ${cls}"><h4>${title}</h4><div class="sb-score" style="color:${tone(score)}"><b>${score}</b><small>/100 · ${esc(label)}</small></div>${extra}<div class="lk-parts">${bars}</div></div>`;
+  return `<div class="rep-sec scoreboard"><h3>Technical report and visual report, side by side</h3>
+  <div class="sb-grid">
+  ${col("tech", "Technical report", report.checksScore, report.grade.label, `<p class="sb-tally">${nowN} fix now · ${soonN} fix soon · ${worthN} worth fixing · ${report.passed.length} passed</p>`, techBars)}
+  ${col("look", "Visual report", v.score, v.label, `<p class="sb-tally">${v.issues.length} visual issue${v.issues.length === 1 ? "" : "s"} · ${(v.good || []).length} thing${(v.good || []).length === 1 ? "" : "s"} done well</p>`, lookBars)}
+  </div>
+  <p class="sb-overall"><b>Overall ${report.score}</b> = 60% technical (${report.checksScore}) + 40% looks (${v.score})${capped ? `, held down because poor looks cap the overall score` : ""}.</p>
+  <p class="sub">${esc(read)}</p></div>`;
+}
 function looksPanel(v) {
   const col = v.score >= 85 ? "#1d7347" : v.score >= 65 ? "#b86b00" : "#e5461d";
   const parts = Object.values(v.parts).map((p) => `<div class="lk-row"><span>${esc(p.label)}</span><div class="lk-bar"><i style="width:${p.score}%;background:${p.score >= 85 ? "#1d7347" : p.score >= 65 ? "#b86b00" : "#e5461d"}"></i></div><b>${p.score}</b></div>`).join("");
   const issues = v.issues.slice(0, 5).map((i) => `<li><b>${esc(i.title)}</b>${i.why ? `<p>${esc(i.why)}</p>` : ""}${i.fix ? `<p class="lk-fix">${esc(i.fix)}</p>` : ""}</li>`).join("");
   const good = (v.good || []).slice(0, 4).map((g) => `<li>${esc(g)}</li>`).join("");
-  return `<div class="rep-sec looks"><h3>How it looks <span class="lk-score" style="color:${col}">${v.score}/100 · ${esc(v.label)}</span></h3>
+  return `<div class="rep-sec looks"><h3>Visual report: what to fix <span class="lk-score" style="color:${col}">${v.score}/100 · ${esc(v.label)}</span></h3>
   <p class="sub">${esc(v.note)}</p><div class="lk-parts">${parts}</div>
   ${issues ? `<ul class="lk-issues">${issues}</ul>` : ""}${good ? `<p class="lk-good-h">What looks good</p><ul class="lk-good">${good}</ul>` : ""}</div>`;
 }
@@ -342,7 +359,7 @@ async function showReport(report, scan, meta = {}) {
     <div class="devices" aria-hidden="true">${ms ? `<div class="dev-phone"><img src="${ms.data}" alt=""></div>` : ""}${ds ? `<div class="dev-desk"><img src="${ds.data}" alt=""></div>` : ""}</div>
   </div>`;
 
-  if (report.visual) html += looksPanel(report.visual);
+  if (report.visual) html += scoreboard(report, { nowN, soonN, worthN, catCounts: (() => { const c = {}; for (const f of report.findings) c[f.cat] = (c[f.cat] || 0) + 1; if (locked) for (const [k, n] of Object.entries(hid.byCat || {})) c[k] = (c[k] || 0) + n; return c; })() }) + looksPanel(report.visual);
   if (report.findings.length || hid.count) html += lossPanel();
 
   if (locked && hid.count) {

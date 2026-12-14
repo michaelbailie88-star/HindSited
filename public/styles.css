@@ -886,3 +886,13 @@ label.check input { width: 20px; height: 20px; flex: none; margin-top: 1px; }
 .lk-issues p{margin:4px 0 0;font-size:14px}.lk-fix{color:#1d7347}
 .lk-good-h{font-weight:700;margin:12px 0 4px}.lk-good{margin:0;padding-left:18px;font-size:14px}
 .split-line{margin:10px 0 0;font-size:14px;color:var(--muted)}.split-line b{color:var(--ink,#14161b)}
+
+.sb-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}
+@media (max-width:720px){.sb-grid{grid-template-columns:1fr}}
+.sb-col{background:#fff;border:1px solid #e1dccf;border-radius:12px;padding:14px 16px}
+.sb-col h4{margin:0 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.sb-score b{font:850 44px/1 var(--display)}.sb-score small{font-size:14px;margin-left:6px;color:var(--muted)}
+.sb-tally{margin:6px 0 0;font-size:13.5px;color:var(--muted)}
+.sb-col .lk-row{grid-template-columns:minmax(110px,150px) 1fr 62px}
+.sb-overall{margin:4px 0;font-size:15px}
+.scoreboard{break-inside:avoid}
