@@ -8,6 +8,12 @@ import { siteKey } from "./guard.mjs";
 
 const SKIP_PATH = /\/(cart|checkout|account|login|log-in|signin|sign-in|register|wp-admin|wp-login|search|cdn-cgi|feed|tag|tags|author|wp-json|xmlrpc|cgi-bin)(\/|$)|\.(pdf|jpe?g|png|gif|webp|svg|zip|docx?|xlsx?|mp4|mp3|mov)$/i;
 
+// A step that never answers must not freeze the whole scan: after ms it fails like any other error.
+function withDeadline(p, ms, label) {
+  let t;
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error("timeout:" + label)), ms); })]).finally(() => clearTimeout(t));
+}
+
 export async function fullScan(browser, url, { psiKey, log = () => {} } = {}) {
   log("start");
   const t = {}; const t0 = Date.now();
@@ -34,7 +40,7 @@ export async function fullScan(browser, url, { psiKey, log = () => {} } = {}) {
   }
   // Google's speed test runs while the other pages and links are checked
   const speedP = render.ok ? Promise.all([pageSpeed(render.finalUrl || url, "mobile", psiKey), pageSpeed(render.finalUrl || url, "desktop", psiKey)]) : null;
-  const desk = render.ok ? await renderAudit(browser, url, { budgetMs: 40000, mode: "desktop" }).catch((e) => ({ ok: false, error: String(e.message) })) : null;
+  const desk = render.ok ? await withDeadline(renderAudit(browser, url, { budgetMs: 40000, mode: "desktop" }), 55000, "desktop").catch((e) => ({ ok: false, error: String(e.message) })) : null;
   t.render = Date.now() - t0; log("rendered");
   if (!render.ok) return { error: "render", render };
   if (desk && desk.ok) { render.desktopFold = desk.desktopFold; render.shots.desktop = desk.shot; }

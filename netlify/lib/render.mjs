@@ -61,7 +61,7 @@ export async function renderAudit(browser, url, { budgetMs = 50000, now = Date.n
   const stage = (s) => { try { onStage(s); } catch {} };
   const t0 = Date.now();
   const left = () => budgetMs - (Date.now() - t0);
-  const page = await browser.newPage();
+  const page = await T(browser.newPage(), 15000, "newpage");
   const net404 = [];
   const notes = [];
   try {
@@ -188,7 +188,7 @@ export async function renderAudit(browser, url, { budgetMs = 50000, now = Date.n
       shots: { mobile: mobileShot, desktop: null }, ms: Date.now() - t0, notes
     };
   } finally {
-    await page.close().catch(() => {});
+    await T(page.close(), 8000, "close").catch(() => {});
   }
 }
 
@@ -196,7 +196,7 @@ export async function renderAudit(browser, url, { budgetMs = 50000, now = Date.n
 async function desktopPass(browser, url, budgetMs) {
   const t0 = Date.now();
   const left = () => budgetMs - (Date.now() - t0);
-  const page = await browser.newPage();
+  const page = await T(browser.newPage(), 15000, "newpage");
   try {
     await page.setUserAgent(UA_DESKTOP);
     await page.setViewport({ width: 1366, height: 800, deviceScaleFactor: 1 });
@@ -225,6 +225,6 @@ async function desktopPass(browser, url, budgetMs) {
     const cap = await T(capture(page, { width: 1366, height: 800, screenH: 800, quality: 60, deadline: Date.now() + 12000 }), 16000, "screenshot").catch(() => null);
     return { ok: true, status: resp ? resp.status() : 0, desktopFold, shot: cap ? { data: cap.data, w: 1366, h: 800 } : null, ms: Date.now() - t0 };
   } finally {
-    await page.close().catch(() => {});
+    await T(page.close(), 8000, "close").catch(() => {});
   }
 }
