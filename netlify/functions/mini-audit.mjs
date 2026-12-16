@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import { json, normalizeUrl, assertPublicHost, safeFetch, siteKey } from "../lib/guard.mjs";
 import { miniAudits, appSecret } from "../lib/store.mjs";
 import { auditHtml, parseDoh, emailAuth, summarize, cacheKey, cacheFresh, ownsDomain, SPEED_RETRY_MS } from "../lib/miniaudit.mjs";
+import { SHOT_RETRY_MS } from "../lib/shot.mjs";
 
 const digest = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const env = (k) => (typeof Netlify !== "undefined" && Netlify.env ? Netlify.env.get(k) : process.env[k]) || "";
@@ -59,6 +60,11 @@ export async function runMiniAudit(href, { fetchPage = (u) => safeFetch(u, { tim
   return entry;
 }
 
+async function startShot(origin, key) {
+  try { await fetch(`${origin}/api/mini-shot-bg?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "x-hs-key": await appSecret() }, signal: AbortSignal.timeout(4000) }); return true; }
+  catch { return false; }
+}
+
 async function startSpeed(origin, key) {
   try { await fetch(`${origin}/api/mini-speed-bg?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "x-hs-key": await appSecret() }, signal: AbortSignal.timeout(4000) }); return true; }
   catch { return false; }
@@ -87,12 +93,20 @@ export default async (req) => {
       await store.setJSON(key, old).catch(() => {});
       await startSpeed(origin, key);
     }
+    // no picture yet (older cached check) or the last try never finished: start one, at most every 3 minutes
+    if (old.reachable !== false && !(old.speed && old.speed.state === "skipped") && (!old.shot || (old.shot.state === "pending" && Date.now() - Date.parse(old.shot.startedAt || old.at) > SHOT_RETRY_MS))) {
+      old.shot = { state: "pending", startedAt: new Date().toISOString() };
+      await store.setJSON(key, old).catch(() => {});
+      await startShot(origin, key);
+    }
     return json(summarize(old, { fullScanBase: origin, cached: true }));
   }
   const entry = await runMiniAudit(url.href);
   if (entry.speed.state === "pending") entry.speed.startedAt = new Date().toISOString();
+  if (entry.reachable !== false && entry.speed.state !== "skipped") entry.shot = { state: "pending", startedAt: new Date().toISOString() };
   await store.setJSON(key, entry).catch(() => {});
   if (entry.speed.state === "pending") await startSpeed(origin, key);
+  if (entry.shot) await startShot(origin, key);
   return json(summarize(entry, { fullScanBase: origin, cached: false }));
 };
 

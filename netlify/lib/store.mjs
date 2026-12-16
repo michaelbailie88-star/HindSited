@@ -7,11 +7,14 @@ import crypto from "node:crypto";
 const mem = new Map();
 function memStore(name) {
   const m = mem.get(name) || new Map(); mem.set(name, m);
+  const meta = mem.get(name + "#meta") || new Map(); mem.set(name + "#meta", meta); // tests only: metadata set alongside a value
   return {
     async get(k, o = {}) { if (!m.has(k)) return null; const v = m.get(k); if (Buffer.isBuffer(v)) return o.type === "arrayBuffer" ? v.buffer.slice(v.byteOffset, v.byteOffset + v.length) : v.toString(); return o.type === "json" ? JSON.parse(v) : v; },
-    async set(k, v, o = {}) { if (o.onlyIfNew && m.has(k)) return { modified: false }; m.set(k, ArrayBuffer.isView(v) || v instanceof ArrayBuffer ? Buffer.from(v) : String(v)); return { modified: true }; },
+    async set(k, v, o = {}) { if (o.onlyIfNew && m.has(k)) return { modified: false }; m.set(k, ArrayBuffer.isView(v) || v instanceof ArrayBuffer ? Buffer.from(v) : String(v)); if (o.metadata) meta.set(k, o.metadata); return { modified: true }; },
+    async getWithMetadata(k, o = {}) { if (!m.has(k)) return null; return { data: await this.get(k, o), metadata: meta.get(k) || {} }; },
+    async getMetadata(k) { return m.has(k) ? { metadata: meta.get(k) || {} } : null; },
     async setJSON(k, v, o = {}) { return this.set(k, JSON.stringify(v), o); },
-    async delete(k) { m.delete(k); },
+    async delete(k) { m.delete(k); meta.delete(k); },
     async list(o = {}) { return { blobs: [...m.keys()].filter((k) => !o.prefix || k.startsWith(o.prefix)).map((key) => ({ key })) }; }
   };
 }
@@ -24,6 +27,7 @@ export const kits = () => S("kits");
 export const calcs = () => S("calcs");
 export const leads = () => S("leads");
 export const miniAudits = () => S("mini-audits");
+export const miniShots = () => S("mini-shots"); // phone screenshots of homepages checked from LazyLeads (kept 90 days)
 const config = () => S("config");
 
 let cachedSecret = null;

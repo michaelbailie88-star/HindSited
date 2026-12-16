@@ -10,7 +10,7 @@ process.env.HS_LOCAL_MAIL = "1";
 globalThis.Netlify = { env: { get: (k) => process.env[k] } };
 const load = async (f) => (await import("../netlify/functions/" + f + ".mjs"));
 const mods = {};
-for (const f of ["auth", "account", "request", "reviews", "fix", "me", "scan", "report", "check-bg", "checkout", "checkout-done", "billing", "stripe-webhook", "brand", "builds", "pay", "pay-done", "event", "compare", "card", "card-bg", "share", "admin"]) mods[f] = await load(f);
+for (const f of ["auth", "account", "request", "reviews", "fix", "me", "scan", "report", "check-bg", "checkout", "checkout-done", "billing", "stripe-webhook", "brand", "builds", "pay", "pay-done", "event", "compare", "card", "card-bg", "share", "admin", "mini-audit", "mini-shot-bg", "mini-shot"]) mods[f] = await load(f);
 const routes = {};
 for (const m of Object.values(mods)) { const p = m.config.path; (Array.isArray(p) ? p : [p]).forEach((x) => (routes[x] = m)); }
 export const { outbox } = await import("../netlify/lib/mail.mjs");
@@ -20,7 +20,7 @@ export function startDev(port = 8100) {
   return new Promise((res) => {
     const s = http.createServer(async (req, rsp) => {
       const p = req.url.split("?")[0];
-      const mod = routes[p] || (p.startsWith("/pay/") ? routes["/pay/*"] : p.startsWith("/s/") ? routes["/s/*"] : null);
+      const mod = routes[p] || (p.startsWith("/pay/") ? routes["/pay/*"] : p.startsWith("/s/") ? routes["/s/*"] : p.startsWith("/shot/") ? routes["/shot/*"] : null);
       if (mod) {
         const chunks = []; for await (const c of req) chunks.push(c);
         const headers = { ...req.headers };

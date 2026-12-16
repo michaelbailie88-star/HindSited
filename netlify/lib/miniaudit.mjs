@@ -252,6 +252,12 @@ export function rankIssues(findings, { host = "", limit = 5 } = {}) {
 }
 
 // entry = what's cached for one site: { url, finalUrl, at, reachable, findings, facts, emailAuth, speed: {state, score} }
+// The phone screenshot as the app sees it: "pending" while it is being taken, then "done" with its address, or "error"/"none".
+export function shotView(sh, base) {
+  if (!sh || !sh.state) return { state: "none" };
+  if (sh.state === "done" && /^[a-f0-9]{24}$/.test(sh.id || "")) return { state: "done", url: String(base).replace(/\/$/, "") + "/shot/" + sh.id + ".jpg", at: sh.at };
+  return { state: sh.state === "pending" ? "pending" : "error" };
+}
 export function summarize(entry, { fullScanBase = "https://hindsited.com", cached = false } = {}) {
   const host = hostOf(entry.finalUrl || entry.url);
   const all = [...(entry.findings || []), ...emailFindings(entry.emailAuth)];
@@ -272,6 +278,7 @@ export function summarize(entry, { fullScanBase = "https://hindsited.com", cache
     issueCount: all.length,
     fullScanUrl: fullScanBase.replace(/\/$/, "") + "/?scan=" + encodeURIComponent(entry.url),
     looks: entry.looks || null,
+    shot: shotView(entry.shot, fullScanBase),
     checkedAt: entry.at,
     cached,
   };
