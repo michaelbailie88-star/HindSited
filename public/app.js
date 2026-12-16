@@ -401,6 +401,7 @@ async function showReport(report, scan, meta = {}) {
     : `<div class="rep-sec"><h3>Google speed test</h3><p class="sub">Scores straight from Google PageSpeed Insights, which runs the same test Google uses.</p><div class="speed-grid">${gauge("On a phone", sp.mobile)}${gauge("On a computer", sp.desktop)}</div></div>`;
 
   html += rivalSection();
+  if (meta.mine && !meta.partner && !meta.brand) html += bridgeSection();
 
   if (report.passed.length) {
     html += `<div class="rep-sec"><h3>What's working</h3><p class="sub">${report.passed.length} checks your site passed.</p><div class="pass-grid">${report.passed.map((p) => `<div class="pass">${esc(p.text)}</div>`).join("")}</div></div>`;
@@ -445,6 +446,7 @@ async function showReport(report, scan, meta = {}) {
   wireOffers(rep, { reportId: meta.id, host, locked, back: reportPath });
   wireLoss(rep, { findings: report.findings, hidden: locked && hid.count ? hid : null, locked, back: reportPath, host, offers: !meta.brand });
   wireCompare(rep);
+  { const bg = rep.querySelector("#bridgeGo"); if (bg) bg.addEventListener("click", () => ping("bridge_click", "bridge:" + reportPath)); }
   const catTotals = {};
   for (const f of report.findings) catTotals[f.cat] = (catTotals[f.cat] || 0) + 1;
   if (locked) for (const [c, n] of Object.entries(hid.byCat || {})) catTotals[c] = (catTotals[c] || 0) + n;
@@ -493,6 +495,13 @@ function wireShare({ id, host, score }) {
     }
     draw(false);
   };
+}
+
+// ---------------------------------------------------------------- for the person who ran the check: find more businesses like this one (shown to the account that owns the report, never to the business reading its own report)
+function bridgeSection() {
+  return `<section class="rep-sec bridge no-print" id="bridge"><div class="bridge-body"><h3>Found problems here? Other local businesses have them too.</h3>
+    <p class="sub">LazyLeads finds businesses in any city, checks their websites with HindSited, and writes the email that shows them what we found. Your first search is free.</p>
+    <a class="btn" id="bridgeGo" href="https://lazyleads.net/app/?from=hindsited" target="_blank" rel="noopener">Find businesses like this</a></div></section>`;
 }
 
 // ---------------------------------------------------------------- you vs a competitor

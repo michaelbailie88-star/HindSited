@@ -896,3 +896,9 @@ label.check input { width: 20px; height: 20px; flex: none; margin-top: 1px; }
 .sb-col .lk-row{grid-template-columns:minmax(110px,150px) 1fr 62px}
 .sb-overall{margin:4px 0;font-size:15px}
 .scoreboard{break-inside:avoid}
+
+.bridge-body { background: #0E1A0C; color: #EDF3EC; border-top: 4px solid #E8D84B; border-radius: 18px; padding: 20px; }
+.bridge-body h3 { margin: 0 0 6px; color: #fff; }
+.bridge-body .sub { color: #CFE0C9; margin: 0 0 14px; }
+.bridge-body .btn { display: inline-block; min-height: 44px; text-decoration: none; }
+@media (min-width: 720px) { .bridge-body { padding: 26px 30px; } }
