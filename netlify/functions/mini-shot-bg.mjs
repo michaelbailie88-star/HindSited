@@ -3,7 +3,7 @@
 import { miniAudits, miniShots, appSecret } from "../lib/store.mjs";
 import { assertPublicHost } from "../lib/guard.mjs";
 import { launchBrowser } from "../lib/browser.mjs";
-import { captureShot, newShotId, imgKey, cntKey } from "../lib/shot.mjs";
+import { captureShot, newShotId, imgKey, cntKey, qKey } from "../lib/shot.mjs";
 
 export default async (req) => {
   if (req.headers.get("x-hs-key") !== (await appSecret())) return;
@@ -27,6 +27,7 @@ export default async (req) => {
     const id = newShotId(), at = new Date().toISOString();
     await miniShots().set(imgKey(id), buf, { metadata: { at } });
     await miniShots().setJSON(cntKey(id), { email: 0, first: "", last: "" });
+    await miniShots().setJSON(qKey(id), { key, at }); // so /q/<id> (the public quick report) can find this check
     await finish({ state: "done", id, at });
   } catch (e) {
     console.error("mini-shot-bg", String(e && e.message).slice(0, 160));

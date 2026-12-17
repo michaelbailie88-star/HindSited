@@ -8,6 +8,7 @@ export const SHOT_ID_RE = /^[a-f0-9]{24}$/;
 export const newShotId = () => crypto.randomBytes(12).toString("hex");
 export const imgKey = (id) => "s/" + id;
 export const cntKey = (id) => "c/" + id;
+export const qKey = (id) => "q/" + id; // points a picture id back at its cached check, for the public quick report at /q/<id>
 export const shotExpired = (at, now = Date.now()) => { const t = Date.parse(at); return !Number.isFinite(t) || now - t > SHOT_MS; };
 export const shotUrl = (base, id) => String(base).replace(/\/$/, "") + "/shot/" + id + ".jpg";
 

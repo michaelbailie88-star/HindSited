@@ -94,6 +94,7 @@ test("mini-shot-bg: takes the picture for a pending check and records it; ignore
   await bg(new Request("https://x.test/api/mini-shot-bg?key=" + key, { method: "POST", headers: { "x-hs-key": await appSecret() } }));
   const e = await miniAudits().get(key, { type: "json" });
   assert.equal(e.shot.state, "done"); assert.match(e.shot.id, /^[a-f0-9]{24}$/);
+  assert.equal((await miniShots().get("q/" + e.shot.id, { type: "json" })).key, key, "the public quick report can find this check");
   const r = await get("/shot/" + e.shot.id + ".jpg"); assert.equal(r.status, 200);
   assert.ok(!JSON.stringify(e).includes("Sample Bakery"), "no page content is stored in the check");
 });

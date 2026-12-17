@@ -279,6 +279,7 @@ export function summarize(entry, { fullScanBase = "https://hindsited.com", cache
     fullScanUrl: fullScanBase.replace(/\/$/, "") + "/?scan=" + encodeURIComponent(entry.url),
     looks: entry.looks || null,
     shot: shotView(entry.shot, fullScanBase),
+    quickUrl: entry.shot && entry.shot.state === "done" && /^[a-f0-9]{24}$/.test(entry.shot.id || "") ? fullScanBase.replace(/\/$/, "") + "/q/" + entry.shot.id : "",
     checkedAt: entry.at,
     cached,
   };
