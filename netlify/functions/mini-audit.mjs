@@ -94,7 +94,7 @@ export default async (req) => {
       await startSpeed(origin, key);
     }
     // no picture yet (older cached check) or the last try never finished: start one, at most every 3 minutes
-    if (old.reachable !== false && !(old.speed && old.speed.state === "skipped") && (!old.shot || (old.shot.state === "pending" && Date.now() - Date.parse(old.shot.startedAt || old.at) > SHOT_RETRY_MS))) {
+    if (old.reachable !== false && !(old.speed && old.speed.state === "skipped") && (!old.shot || ((old.shot.state === "pending" || old.shot.state === "error") && Date.now() - Date.parse(old.shot.startedAt || old.shot.at || old.at) > SHOT_RETRY_MS))) {
       old.shot = { state: "pending", startedAt: new Date().toISOString() };
       await store.setJSON(key, old).catch(() => {});
       await startShot(origin, key);
