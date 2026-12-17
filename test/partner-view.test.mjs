@@ -36,6 +36,24 @@ test("token: refuses tampering, wrong website, wrong secret, expiry, junk", () =
   assert.equal(W.signPartner({ to: "a@b.com", host: "a.com" }, ""), "");
   assert.equal(W.verifyPartner(t, { host: "joesplumbing.ca", now: NOW, secret: "" }), null);
 });
+test("free-plan mark: signed, returned by verify, kept on the record, absent for paid senders", () => {
+  const free = W.verifyPartner(tok({ free: true }), { host: "joesplumbing.ca", now: NOW + 1000, secret: SEC });
+  assert.deepEqual(free, { to: "sender@example.com", biz: "Joe's Plumbing", host: "joesplumbing.ca", free: true });
+  assert.equal(W.partnerRecord(free, NOW).free, true);
+  const paid = W.verifyPartner(tok(), { host: "joesplumbing.ca", now: NOW + 1000, secret: SEC });
+  assert.equal("free" in paid, false); assert.equal("free" in W.partnerRecord(paid, NOW), false);
+  const [a, b, c] = tok({ free: true }).split("."), strip = Buffer.from(JSON.stringify({ to: "sender@example.com", biz: "Joe's Plumbing", h: "joesplumbing.ca", t: NOW })).toString("base64url");
+  assert.equal(W.verifyPartner(`${a}.${strip}.${c}`, { host: "joesplumbing.ca", now: NOW + 1000, secret: SEC }), null);
+  assert.deepEqual(W.publicPartner({ partner: W.partnerRecord(free, NOW) }), { via: "lazyleads" }, "the public report never shows the mark");
+});
+test("alert email: the Starter note appears only for a free-plan sender", () => {
+  const args = { biz: "Joe's Plumbing", host: "joesplumbing.ca", reportUrl: "https://hindsited.com/r/abc", at: NOW };
+  const f = W.hotLeadEmail({ ...args, free: true }), p = W.hotLeadEmail(args), p2 = W.hotLeadEmail({ ...args, free: false });
+  for (const x of [f.text, f.html]) { assert.match(x, /Starter \(\$19\/month\)/); assert.match(x, /lazyleads\.net\/app/); }
+  for (const x of [p.text, p.html, p2.text, p2.html]) assert.ok(!/Starter|lazyleads\.net/.test(x));
+  assert.equal(p.html, p2.html); assert.equal(f.subject, p.subject);
+  assert.ok(f.html.includes("See what they saw") && f.text.includes("Report: https://hindsited.com/r/abc"), "the alert itself is unchanged");
+});
 test("publicPartner shows only 'via LazyLeads', never the sender", () => {
   const r = { partner: W.partnerRecord({ to: "s@e.com", biz: "Joe", host: "j.ca" }, NOW) };
   assert.deepEqual(W.publicPartner(r), { via: "lazyleads" });
@@ -62,6 +80,16 @@ test("a partner report alerts the sender exactly once", async () => {
   assert.equal(outbox[0].to, "sender@example.com"); assert.match(outbox[0].subject, /Joe's Plumbing/);
   await view("11111111-aaaa"); await view("11111111-aaaa");
   assert.equal(outbox.length, 1, "later views never alert again");
+});
+test("end to end: a free-plan sender's alert carries the Starter note once; a paid sender's alert does not", async () => {
+  outbox.length = 0;
+  await seed("e2e00000-fee1", { partner: W.partnerRecord({ to: "free@example.com", biz: "Joe's Plumbing", host: "joesplumbing.ca", free: true }, NOW) });
+  await seed("e2e00000-0a1d", { partner: partnerRec() });
+  await view("e2e00000-fee1"); await view("e2e00000-fee1"); await view("e2e00000-0a1d");
+  assert.equal(outbox.length, 2);
+  const f = outbox.find((m) => m.to === "free@example.com"), p = outbox.find((m) => m.to === "sender@example.com");
+  assert.match(f.text, /Starter \(\$19\/month\)/); assert.match(f.text, /See plans: https:\/\/lazyleads\.net\/app\//);
+  assert.ok(!/Starter/.test(p.text));
 });
 test("a normal report (someone using HindSited on their own) never alerts anyone", async () => {
   outbox.length = 0;
