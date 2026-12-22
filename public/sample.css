@@ -1,0 +1,37 @@
+.smp { height: 320vh; border-top: 1px solid var(--line); background: var(--paper-2); }
+#hero[hidden] ~ .smp { display: none; }
+.smp-stage { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; align-items: center; overflow: hidden; }
+.smp-in { display: grid; gap: 14px; }
+.smp .eyebrow { margin-bottom: 8px; color: #a8300f; }
+.smp .sec-h { margin: 0 0 10px; }
+.smp-score { display: flex; align-items: center; gap: 10px; }
+.smp-score b { font: 800 clamp(52px, 9vw, 104px)/1 var(--display); color: var(--mark); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+.smp-score span { font: 700 17px/1.3 var(--body); }
+.smp-score em { font-style: normal; font-weight: 500; color: var(--ink-2); }
+.smp-note { margin: 8px 0 0; min-height: 3.2em; font-size: 17px; line-height: 1.45; }
+.smp-fine { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
+.smp [data-t]::after { content: attr(data-t); }
+.smp-page { position: relative; width: 100%; max-width: 420px; justify-self: center; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.smp-bar { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border-bottom: 1px solid var(--line); font: 400 13px var(--mono); color: var(--ink-2); }
+.smp-bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.smp-bar span { margin-left: 8px; }
+.smp-body { display: grid; gap: 14px; padding: 16px 20px 18px; justify-items: center; text-align: center; }
+.smp-row { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 12px; }
+.smp-h { font: 800 19px/1.2 var(--display); }
+.smp-btn { display: inline-block; background: var(--ink); color: #fff; border-radius: 999px; padding: 8px 26px; font-weight: 700; }
+.smp-price { font-weight: 700; }
+.smp-sale { display: inline-block; background: var(--amber-soft); border-radius: 8px; padding: 6px 14px; font-weight: 600; }
+.smp-foot { width: 100%; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; color: var(--ink-2); }
+.smp-hit { position: relative; padding: 3px 8px; }
+.smp-hit svg { position: absolute; inset: -5px -8px; width: calc(100% + 16px); height: calc(100% + 10px); overflow: visible; pointer-events: none; }
+.smp-hit path { fill: none; stroke: var(--mark); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.smp-hit svg { clip-path: inset(-10px 110% -10px -10px); transition: clip-path .5s ease; }
+.smp-hit.on svg { clip-path: inset(-10px); }
+.smp-lens { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; border-radius: 50%; border: 5px solid var(--ink); pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.55), rgba(255,255,255,.06) 42%, rgba(120,170,220,.16)); box-shadow: 0 10px 24px rgba(20,22,27,.25);
+  -webkit-backdrop-filter: brightness(1.06) saturate(1.4); backdrop-filter: brightness(1.06) saturate(1.4); transition: transform .45s cubic-bezier(.3,.7,.2,1), opacity .3s; }
+.smp-lens::after { content: ""; position: absolute; width: 10px; height: 42px; border-radius: 6px; background: var(--ink); right: -4px; bottom: -32px; transform: rotate(-45deg); }
+@media (min-width: 860px) { .smp-in { grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; } }
+.smp-still { height: auto; }
+.smp-still .smp-stage { position: static; height: auto; padding: 48px 0; }
+.smp-still .smp-hit svg { transition: none; }
