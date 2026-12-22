@@ -10,6 +10,10 @@ export default async () => {
     const at = m && m.metadata && m.metadata.at;
     if (!at || shotExpired(at)) { const id = b.key.slice(2); await st.delete(imgKey(id)).catch(() => {}); await st.delete(cntKey(id)).catch(() => {}); gone++; }
   }
+  for (const b of (await st.list({ prefix: "p/" })).blobs || []) { // where-it-stands records of pictures that are gone by now
+    const rec = await st.get(b.key, { type: "json" }).catch(() => null);
+    if (!rec || shotExpired(rec.at || rec.startedAt)) await st.delete(b.key).catch(() => {});
+  }
   console.log("mini-shot-clean: deleted", gone);
 };
 

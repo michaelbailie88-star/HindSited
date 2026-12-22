@@ -20,3 +20,25 @@ export async function launchBrowser() {
     defaultViewport: { width: 390, height: 844 }
   });
 }
+
+// One browser kept open between pictures. A Netlify function that has just run is usually reused for the next call, so the
+// slow part (downloading and starting Chromium, several seconds) is only paid the first time. Checked before each use and
+// replaced after a while, because a long-running browser slowly eats memory.
+const SHARED_MAX_USES = 40, SHARED_MAX_MS = 20 * 60 * 1000;
+let shared = null;
+async function healthy(b) {
+  if (!b || !b.connected) return false;
+  let t; const slow = new Promise((r) => { t = setTimeout(() => r(false), 1200); });
+  return Promise.race([b.version().then(() => true, () => false), slow]).finally(() => clearTimeout(t));
+}
+export async function sharedBrowser() {
+  if (shared) {
+    const cur = shared, b = await cur.p.catch(() => null);
+    if (cur.uses < SHARED_MAX_USES && Date.now() - cur.at < SHARED_MAX_MS && (await healthy(b))) { cur.uses++; return b; }
+    if (shared === cur) { shared = null; if (b) b.close().catch(() => {}); }
+  }
+  if (!shared) shared = { p: launchBrowser(), at: Date.now(), uses: 0 };
+  const cur = shared; cur.uses++;
+  try { return await cur.p; } catch (e) { if (shared === cur) shared = null; throw e; }
+}
+export async function closeShared() { const cur = shared; shared = null; if (cur) { const b = await cur.p.catch(() => null); if (b) await b.close().catch(() => {}); } }

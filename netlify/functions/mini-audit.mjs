@@ -1,6 +1,6 @@
 // LazyLeads -> HindSited bridge: a fast one-page check that LazyLeads' server
 // calls to get proof for an outreach email.
-// POST /api/mini-audit  {url}   header X-LazyLeads-Secret: <LAZYLEADS_SHARED_SECRET>
+// POST /api/mini-audit  {url, waitShot?} | {url, only:"shot"} | {warm:true}   header X-LazyLeads-Secret: <LAZYLEADS_SHARED_SECRET>
 //   -> { url, mobileSpeedScore, hasDmarc, topIssues:[{category, severity, plainEnglish, emailHook, ...}], fullScanUrl, speedPending, ... }
 // With no LAZYLEADS_SHARED_SECRET set (or a short one) this route does not exist.
 //
@@ -10,10 +10,11 @@
 // answer says speedPending:true; asking again later returns it.
 import crypto from "node:crypto";
 import { json, normalizeUrl, assertPublicHost, safeFetch, siteKey } from "../lib/guard.mjs";
-import { miniAudits, appSecret } from "../lib/store.mjs";
+import { miniAudits, miniShots, appSecret } from "../lib/store.mjs";
 import { auditHtml, parseDoh, emailAuth, summarize, cacheKey, cacheFresh, ownsDomain, SPEED_RETRY_MS } from "../lib/miniaudit.mjs";
-import { SHOT_RETRY_MS } from "../lib/shot.mjs";
+import { SHOT_RETRY_MS, SHOT_STALE_MS, SHOT_REUSE_MS, recKey } from "../lib/shot.mjs";
 
+const WAIT_MS = 6000; // Netlify answers normal functions within 10 seconds
 const digest = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const env = (k) => (typeof Netlify !== "undefined" && Netlify.env ? Netlify.env.get(k) : process.env[k]) || "";
 export function allowed(req) {
@@ -60,9 +61,31 @@ export async function runMiniAudit(href, { fetchPage = (u) => safeFetch(u, { tim
   return entry;
 }
 
+// ---- the phone picture. It runs on its own, next to the check: LazyLeads asks for it the moment a scan starts ({only:"shot"}),
+// so it is usually finished by the time the check is.
 async function startShot(origin, key) {
-  try { await fetch(`${origin}/api/mini-shot-bg?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "x-hs-key": await appSecret() }, signal: AbortSignal.timeout(4000) }); return true; }
+  try { await fetch(`${origin}/api/mini-shot-bg?${key ? "key=" + encodeURIComponent(key) : "warm=1"}`, { method: "POST", headers: { "x-hs-key": await appSecret() }, signal: AbortSignal.timeout(4000) }); return true; }
   catch { return false; }
+}
+
+export function shotDue(rec, now = Date.now()) {
+  if (!rec || !rec.state) return true;
+  const age = now - Date.parse(rec.state === "done" ? rec.at : rec.state === "error" ? rec.at || rec.startedAt : rec.startedAt);
+  return !(age < (rec.state === "done" ? SHOT_REUSE_MS : rec.state === "error" ? SHOT_RETRY_MS : SHOT_STALE_MS));
+}
+const shotRec = (key) => miniShots().get(recKey(key), { type: "json" }).catch(() => null);
+async function ensureShot(origin, key, href) {
+  const rec = await shotRec(key);
+  if (!shotDue(rec)) return rec;
+  const fresh = { state: "pending", startedAt: new Date().toISOString(), href };
+  await miniShots().setJSON(recKey(key), fresh);
+  await startShot(origin, key);
+  return fresh;
+}
+// Holds the answer until the picture is ready (or the time is up), so the app hears about it at once instead of asking over and over.
+async function waitForShot(key, rec, until) {
+  while (rec && rec.state === "pending" && Date.now() < until) { await new Promise((r) => setTimeout(r, 300)); rec = (await shotRec(key)) || rec; }
+  return rec;
 }
 
 async function startSpeed(origin, key) {
@@ -73,9 +96,10 @@ async function startSpeed(origin, key) {
 export default async (req) => {
   if (!allowed(req)) return json({ error: "Not found." }, 404);
   if (req.method !== "POST") return json({ error: "Use POST." }, 405);
-  let url;
+  let url, body; const began = Date.now();
   try {
-    const body = await req.json();
+    body = await req.json();
+    if (body && body.warm === true) { await startShot(new URL(req.url).origin, ""); return json({ ok: true }); }
     url = normalizeUrl(body && body.url);
     await assertPublicHost(url.hostname);
   } catch (e) {
@@ -85,6 +109,7 @@ export default async (req) => {
   const origin = new URL(req.url).origin;
   const store = miniAudits();
   const key = cacheKey(url.href);
+  if (body.only === "shot") { const rec = await ensureShot(origin, key, url.href); return json({ ok: true, shot: { state: rec.state } }); }
   const old = await store.get(key, { type: "json" }).catch(() => null);
   if (cacheFresh(old)) {
     // speed test never finished (cold start, Google busy): try once more, at most every 3 minutes
@@ -93,20 +118,20 @@ export default async (req) => {
       await store.setJSON(key, old).catch(() => {});
       await startSpeed(origin, key);
     }
-    // no picture yet (older cached check) or the last try never finished: start one, at most every 3 minutes
-    if (old.reachable !== false && !(old.speed && old.speed.state === "skipped") && (!old.shot || ((old.shot.state === "pending" || old.shot.state === "error") && Date.now() - Date.parse(old.shot.startedAt || old.shot.at || old.at) > SHOT_RETRY_MS))) {
-      old.shot = { state: "pending", startedAt: new Date().toISOString() };
-      await store.setJSON(key, old).catch(() => {});
-      await startShot(origin, key);
+    if (old.reachable !== false && !(old.speed && old.speed.state === "skipped")) {
+      const had = old.shot && old.shot.state === "done" && !(await shotRec(key)) ? old.shot : null; // a check from before pictures had their own record
+      let rec = had || (await ensureShot(origin, key, url.href));
+      if (body.waitShot === true) rec = await waitForShot(key, rec, began + WAIT_MS);
+      old.shot = rec;
     }
     return json(summarize(old, { fullScanBase: origin, cached: true }));
   }
+  const shotP = ensureShot(origin, key, url.href).catch(() => null); // alongside the check, not after it
   const entry = await runMiniAudit(url.href);
   if (entry.speed.state === "pending") entry.speed.startedAt = new Date().toISOString();
-  if (entry.reachable !== false && entry.speed.state !== "skipped") entry.shot = { state: "pending", startedAt: new Date().toISOString() };
   await store.setJSON(key, entry).catch(() => {});
   if (entry.speed.state === "pending") await startSpeed(origin, key);
-  if (entry.shot) await startShot(origin, key);
+  if (entry.reachable !== false && entry.speed.state !== "skipped") { await shotP; entry.shot = await shotRec(key); }
   return json(summarize(entry, { fullScanBase: origin, cached: false }));
 };
 
