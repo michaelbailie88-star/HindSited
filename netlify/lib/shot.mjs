@@ -81,3 +81,21 @@ export async function captureShot(browser, href, { times = {}, check = async () 
   } catch (e) { console.error("shot failed", String(e && e.message).slice(0, 160)); return null; }
   finally { times.total = Date.now() - t0; if (page) await within(page.close(), 2000).catch(() => {}); }
 }
+
+// Photographs a finished design (HTML that LazyLeads built) at the same phone size. No scripts run in it. Returns a JPEG Buffer or null.
+export async function captureDesign(browser, html, { times = {} } = {}) {
+  let page; const t0 = Date.now();
+  try {
+    page = await browser.newPage();
+    const cdp = await page.createCDPSession();
+    await Promise.all([
+      page.setJavaScriptEnabled(false),
+      page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true }),
+      cdp.send("Network.enable").then(() => cdp.send("Network.setBlockedURLs", { urls: process.env.HS_ALLOW_LOCAL === "1" ? [] : PRIVATE_URLS })).catch(() => {}),
+    ]);
+    await page.setContent(html, { waitUntil: "networkidle0", timeout: 9000 }).catch(() => null); // photos and fonts; a slow one is not worth more than this
+    const buf = Buffer.from(await within(page.screenshot({ type: "jpeg", quality: 80, optimizeForSpeed: true, captureBeyondViewport: false }), 8000));
+    return buf.length > 4000 ? buf : null;
+  } catch (e) { console.error("design shot failed", String(e && e.message).slice(0, 160)); return null; }
+  finally { times.total = Date.now() - t0; if (page) await within(page.close(), 2000).catch(() => {}); }
+}

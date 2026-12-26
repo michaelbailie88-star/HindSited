@@ -4,7 +4,7 @@
 import { miniShots, appSecret } from "../lib/store.mjs";
 import { assertPublicHost } from "../lib/guard.mjs";
 import { sharedBrowser } from "../lib/browser.mjs";
-import { captureShot, newShotId, imgKey, cntKey, qKey, recKey } from "../lib/shot.mjs";
+import { captureShot, captureDesign, newShotId, imgKey, cntKey, qKey, recKey } from "../lib/shot.mjs";
 
 export default async (req) => {
   if (req.headers.get("x-hs-key") !== (await appSecret())) return;
@@ -15,24 +15,25 @@ export default async (req) => {
   const st = miniShots();
   const browserP = sharedBrowser(); browserP.catch(() => {}); // starts while the record is being read
   const rec = await st.get(recKey(key), { type: "json" });
-  if (!rec || rec.state !== "pending" || !rec.href) return;
+  if (!rec || rec.state !== "pending" || !(rec.href || rec.html)) return;
   const finish = async (r) => { // re-read so a newer picture of the same site is never overwritten by this older one
     const now = await st.get(recKey(key), { type: "json" });
-    if (now && now.startedAt === rec.startedAt) await st.setJSON(recKey(key), { startedAt: rec.startedAt, href: rec.href, ...r });
+    if (now && now.startedAt === rec.startedAt) await st.setJSON(recKey(key), { startedAt: rec.startedAt, ...(rec.href ? { href: rec.href } : {}), ...r });
   };
   try {
     const host = (u) => assertPublicHost(new URL(u).hostname);
-    await host(rec.href);
+    if (rec.href) await host(rec.href);
     const browser = await browserP, times = { browser: Date.now() - t0 };
-    let buf = await captureShot(browser, rec.href, { times, check: host });
-    if (!buf && !browser.connected) buf = await captureShot(await sharedBrowser(), rec.href, { times, check: host }); // the browser died mid-picture: once more with a new one
+    const take = (b) => (rec.html ? captureDesign(b, rec.html, { times }) : captureShot(b, rec.href, { times, check: host }));
+    let buf = await take(browser);
+    if (!buf && !browser.connected) buf = await take(await sharedBrowser()); // the browser died mid-picture: once more with a new one
     const at = new Date().toISOString();
     if (!buf) return await finish({ state: "error", at });
     const id = newShotId();
     await Promise.all([
       st.set(imgKey(id), buf, { metadata: { at } }),
       st.setJSON(cntKey(id), { email: 0, first: "", last: "" }),
-      st.setJSON(qKey(id), { key, at }), // so /q/<id> (the public quick report) can find this check
+      rec.html ? null : st.setJSON(qKey(id), { key, at }), // so /q/<id> (the public quick report) can find this check
     ]);
     times.all = Date.now() - t0;
     await finish({ state: "done", id, at, ms: times });

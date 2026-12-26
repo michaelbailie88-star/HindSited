@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { json, normalizeUrl, assertPublicHost, safeFetch, siteKey } from "../lib/guard.mjs";
 import { miniAudits, miniShots, appSecret } from "../lib/store.mjs";
 import { auditHtml, parseDoh, emailAuth, summarize, cacheKey, cacheFresh, ownsDomain, SPEED_RETRY_MS } from "../lib/miniaudit.mjs";
-import { SHOT_RETRY_MS, SHOT_STALE_MS, SHOT_REUSE_MS, recKey } from "../lib/shot.mjs";
+import { SHOT_RETRY_MS, SHOT_STALE_MS, SHOT_REUSE_MS, recKey, shotUrl } from "../lib/shot.mjs";
 
 const WAIT_MS = 6000; // Netlify answers normal functions within 10 seconds
 const digest = (s) => crypto.createHash("sha256").update(String(s)).digest();
@@ -88,6 +88,23 @@ async function waitForShot(key, rec, until) {
   return rec;
 }
 
+// ---- the redesign picture: LazyLeads sends a finished one-page design, the same camera photographs it at the same phone size.
+// Only LazyLeads' server can ask (shared secret). The page itself is never published, only its picture, under the same 90-day rules.
+export const MOCK_MAX = 120_000;
+export const mockKey = (html) => "m/" + crypto.createHash("sha1").update("mock:" + html).digest("hex");
+async function mockPicture(origin, body, began) {
+  const html = body.mock;
+  if (html.length < 200 || html.length > MOCK_MAX || !/^<!doctype html>/i.test(html)) return json({ error: "Bad design." }, 400);
+  const key = mockKey(html); let rec = await shotRec(key);
+  if (shotDue(rec)) {
+    rec = { state: "pending", startedAt: new Date().toISOString(), html };
+    await miniShots().setJSON(recKey(key), rec);
+    await startShot(origin, key);
+  }
+  rec = await waitForShot(key, rec, began + WAIT_MS);
+  return json({ ok: true, shot: rec.state === "done" ? { state: "done", url: shotUrl(origin, rec.id), at: rec.at } : { state: rec.state } });
+}
+
 async function startSpeed(origin, key) {
   try { await fetch(`${origin}/api/mini-speed-bg?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "x-hs-key": await appSecret() }, signal: AbortSignal.timeout(4000) }); return true; }
   catch { return false; }
@@ -100,6 +117,7 @@ export default async (req) => {
   try {
     body = await req.json();
     if (body && body.warm === true) { await startShot(new URL(req.url).origin, ""); return json({ ok: true }); }
+    if (body && typeof body.mock === "string") return await mockPicture(new URL(req.url).origin, body, began);
     url = normalizeUrl(body && body.url);
     await assertPublicHost(url.hostname);
   } catch (e) {
