@@ -4,7 +4,7 @@
 import { miniShots, appSecret } from "../lib/store.mjs";
 import { assertPublicHost } from "../lib/guard.mjs";
 import { sharedBrowser } from "../lib/browser.mjs";
-import { captureShot, captureDesign, newShotId, imgKey, cntKey, qKey, recKey } from "../lib/shot.mjs";
+import { captureShot, captureDesign, newShotId, imgKey, pageKey, cntKey, qKey, recKey } from "../lib/shot.mjs";
 
 export default async (req) => {
   if (req.headers.get("x-hs-key") !== (await appSecret())) return;
@@ -33,7 +33,7 @@ export default async (req) => {
     await Promise.all([
       st.set(imgKey(id), buf, { metadata: { at } }),
       st.setJSON(cntKey(id), { email: 0, first: "", last: "" }),
-      rec.html ? null : st.setJSON(qKey(id), { key, at }), // so /q/<id> (the public quick report) can find this check
+      rec.html ? st.set(pageKey(id), rec.html, { metadata: { at } }) : st.setJSON(qKey(id), { key, at }), // so /q/<id> (the public quick report) can find this check
     ]);
     times.all = Date.now() - t0;
     await finish({ state: "done", id, at, ms: times });

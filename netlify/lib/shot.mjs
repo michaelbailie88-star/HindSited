@@ -9,6 +9,7 @@ export const SHOT_REUSE_MS = 24 * 3600 * 1000; // same as the check's own cache
 export const SHOT_ID_RE = /^[a-f0-9]{24}$/;
 export const newShotId = () => crypto.randomBytes(12).toString("hex");
 export const imgKey = (id) => "s/" + id;
+export const pageKey = (id) => "h/" + id; // the design itself, so its live page at /live/<id> can show it moving. Same life as its picture.
 export const cntKey = (id) => "c/" + id;
 export const qKey = (id) => "q/" + id; // points a picture id back at its cached check, for the public quick report at /q/<id>
 export const recKey = (key) => "p/" + String(key).slice(2); // where the picture for one website stands: {state, startedAt, href, id, at, ms}. Kept apart from the check itself, so the picture can start first and neither overwrites the other.

@@ -89,7 +89,7 @@ async function waitForShot(key, rec, until) {
 }
 
 // ---- the redesign picture: LazyLeads sends a finished one-page design, the same camera photographs it at the same phone size.
-// Only LazyLeads' server can ask (shared secret). The page itself is never published, only its picture, under the same 90-day rules.
+// Only LazyLeads' server can ask (shared secret). The picture links to the design itself at /live/<id> (unguessable, not indexed, marked as a concept, no scripts), under the same 90-day rules.
 export const MOCK_MAX = 120_000;
 export const mockKey = (html) => "m/" + crypto.createHash("sha1").update("mock:" + html).digest("hex");
 async function mockPicture(origin, body, began) {
