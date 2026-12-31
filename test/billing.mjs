@@ -93,6 +93,14 @@ ok(/of 11/.test(await text(p)), "extra business purchase raises the limit to 11"
 await p.click("#billing"); await p.waitForFunction(() => /Mock billing portal/.test(document.body.innerText), { timeout: 10000 });
 ok(true, "Manage billing opens the customer portal");
 
+// pays, then closes the tab before the return page loads: unlocked the next time the site is opened
+{ const q = await (await b.createBrowserContext()).newPage(); await freshIp(q); await signUp(q, BASE, { email: "tab@closer-biz.com" });
+  const r = await q.evaluate(() => fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan: "solo", interval: "month" }) }).then((x) => x.json()));
+  const m0 = await q.evaluate(() => fetch("/api/me").then((x) => x.json())); ok(m0.plan === "free", "an unpaid checkout unlocks nothing");
+  await fetch(r.url, { redirect: "manual" });
+  const m1 = await q.evaluate(() => fetch("/api/me").then((x) => x.json())); ok(m1.plan === "solo" && m1.monthly.length === 1, "paid and closed the tab: Solo is on at the next visit");
+  ok(!((await store.getUser("tab@closer-biz.com")).pending || []).length, "and the checkout is forgotten once settled"); }
+
 // forged success link does nothing
 const forged = await fetch(BASE + "/api/checkout/done?sid=cs_fake", { redirect: "manual" });
 ok(/checkout=error/.test(forged.headers.get("location") || ""), "a made-up payment link unlocks nothing");

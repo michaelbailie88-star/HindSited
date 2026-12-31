@@ -4,6 +4,7 @@ import { sessionEmail, clearSession } from "../lib/session.mjs";
 import { getUser, saveUser } from "../lib/store.mjs";
 import { effectivePlan } from "../lib/entitle.mjs";
 import { refreshSubscriptions } from "../lib/stripe.mjs";
+import { settlePending } from "../lib/unlock.mjs";
 import { PLANS, monthKey } from "../lib/plans.mjs";
 
 const nextMonthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString(); };
@@ -14,7 +15,8 @@ export default async (req) => {
   }
   const email = await sessionEmail(req);
   if (!email) return json({ signedIn: false });
-  const u = await getUser(email);
+  let u = await getUser(email);
+  if (u && (u.pending || []).length && Netlify.env.get("STRIPE_SECRET_KEY")) u = await settlePending(u);
   if (u && (u.subs || []).length && Netlify.env.get("STRIPE_SECRET_KEY") && (await refreshSubscriptions(u))) await saveUser(u);
   const ent = effectivePlan(u, email);
   const planId = ent.plan;

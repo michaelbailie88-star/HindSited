@@ -39,6 +39,9 @@ export default async (req) => {
       metadata: { app: "hindsited", email, plan, interval },
       ...(interval === "month" ? { "subscription_data[metadata][app]": "hindsited", "subscription_data[metadata][plan]": plan, "subscription_data[metadata][email]": email } : { "payment_intent_data[metadata][app]": "hindsited", "payment_intent_data[metadata][plan]": plan })
     });
+    // remembered so a buyer who pays and never comes back through the return page is still unlocked (see settlePending)
+    user.pending = [...(user.pending || []), session.id].slice(-5);
+    await saveUser(user);
     if (!isOwner(email)) await track("checkout_start", { tag: plan + "-" + interval });
     return json({ url: session.url });
   } catch (e) {

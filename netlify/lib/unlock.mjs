@@ -1,10 +1,11 @@
 // One place that turns a paid HindSited plan checkout into an unlocked plan.
-// Used by the return page (/api/checkout/done) AND the Stripe webhook, so a buyer
-// who pays and never returns to the site is still unlocked. Safe to run twice:
+// Used by the return page (/api/checkout/done), the next visit to the site (/api/me)
+// and the Stripe webhook, so a buyer who pays and never returns is still unlocked. Safe to run twice:
 // the session id is recorded in user.payments and a repeat does nothing.
 import crypto from "node:crypto";
 import { getUser, saveUser, newUser } from "./store.mjs";
 import { track, isOwner } from "./events.mjs";
+import { stripe } from "./stripe.mjs";
 
 export const isPaidPlanSession = (s) => {
   const md = (s && s.metadata) || {};
@@ -33,6 +34,20 @@ export async function applyPlanSession(s) {
   await saveUser(user);
   if (!isOwner(email)) await track("paid", { tag: (md.plan || "plan") + "-" + (s.mode === "subscription" ? "month" : "once") });
   return { state: "unlocked", plan: md.plan };
+}
+
+// Checkouts this person started and never came back from: ask Stripe about each one, unlock the paid ones, forget the expired ones.
+// Runs when they next open the site. An open or still-processing one stays on the list. Returns the up-to-date user.
+export async function settlePending(user) {
+  const left = [];
+  for (const sid of user.pending) {
+    let s; try { s = await stripe("GET", "/checkout/sessions/" + encodeURIComponent(sid)); } catch { left.push(sid); continue; } // Stripe can't be reached: try again next time
+    if (isPaidPlanSession(s)) await applyPlanSession(s);
+    else if (s.status !== "expired") left.push(sid);
+  }
+  const now = (await getUser(user.email)) || user;
+  if (left.length !== user.pending.length) { now.pending = left; await saveUser(now); }
+  return now;
 }
 
 // Stripe-Signature: "t=timestamp,v1=hexsig[,v1=...]"; signed payload is `${t}.${rawBody}` (HMAC-SHA256).
